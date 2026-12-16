@@ -1,4 +1,5 @@
-import type { Categoria } from "@/context/DataContext";
+import type { Categoria } from "@/context/data-context";
+import type { Ameaca, Equipamento, Origem, Poder, Regra, Ritual, Trilha } from "@/lib/schemas";
 
 export const vazioParaNull = (v: string) => (v.trim() === "" ? null : v);
 
@@ -13,6 +14,144 @@ export type BlocoForm = {
   titulo: string;
   tags: string;
   descricao: string;
+};
+
+export interface FormState {
+  id?: string;
+  codigo?: number;
+  nome: string;
+  descricao: string;
+  fonteLivro: string;
+  fontePagina: string;
+  tipo: string;
+  elemento: string;
+  preRequisitos: string;
+  afinidade: string;
+  subtipo: string;
+  categoria: string;
+  espaco: string;
+  dano: string;
+  critico: string;
+  alcance: string;
+  tipoDano: string;
+  temArma: boolean;
+  armaTipo: string;
+  empunhadura: string;
+  catArma: string;
+  municao: string;
+  pericias: string | PericiaForm[];
+  tecnicaNome: string;
+  tecnicaDescricao: string;
+  circulo: string;
+  execucao: string;
+  alvo: string;
+  area: string;
+  duracao: string;
+  resistencia: string;
+  aprimoramentos: Aprimoramento[];
+  especial: string;
+  nex10Titulo: string;
+  nex10Descricao: string;
+  nex40Titulo: string;
+  nex40Descricao: string;
+  nex65Titulo: string;
+  nex65Descricao: string;
+  nex99Titulo: string;
+  nex99Descricao: string;
+  vd: string;
+  tamanho: string;
+  elementos: string;
+  elementosSecundarios: string;
+  grupos: string;
+  apresentacao: string;
+  percepcao: string;
+  iniciativa: string;
+  sentidosExtras: string;
+  defesaValor: string;
+  fortitude: string;
+  reflexos: string;
+  vontade: string;
+  pv: string;
+  machucado: string;
+  resistencias: string;
+  imunidades: string;
+  vulnerabilidades: string;
+  agi: string;
+  for: string;
+  int: string;
+  pre: string;
+  vig: string;
+  deslocamento: string;
+  blocos: BlocoForm[];
+  observacoes: string;
+}
+
+const FORM_VAZIO: FormState = {
+  nome: "",
+  descricao: "",
+  fonteLivro: "Homebrew",
+  fontePagina: "1",
+  tipo: "",
+  elemento: "",
+  preRequisitos: "",
+  afinidade: "",
+  subtipo: "",
+  categoria: "",
+  espaco: "",
+  dano: "",
+  critico: "",
+  alcance: "",
+  tipoDano: "",
+  temArma: false,
+  armaTipo: "",
+  empunhadura: "",
+  catArma: "",
+  municao: "",
+  pericias: "",
+  tecnicaNome: "",
+  tecnicaDescricao: "",
+  circulo: "1",
+  execucao: "",
+  alvo: "",
+  area: "",
+  duracao: "",
+  resistencia: "",
+  aprimoramentos: [],
+  especial: "",
+  nex10Titulo: "",
+  nex10Descricao: "",
+  nex40Titulo: "",
+  nex40Descricao: "",
+  nex65Titulo: "",
+  nex65Descricao: "",
+  nex99Titulo: "",
+  nex99Descricao: "",
+  vd: "20",
+  tamanho: "Médio",
+  elementos: "",
+  elementosSecundarios: "",
+  grupos: "",
+  apresentacao: "",
+  percepcao: "1d20",
+  iniciativa: "1d20",
+  sentidosExtras: "",
+  defesaValor: "15",
+  fortitude: "1d20",
+  reflexos: "1d20",
+  vontade: "1d20",
+  pv: "50",
+  machucado: "",
+  resistencias: "",
+  imunidades: "",
+  vulnerabilidades: "",
+  agi: "1",
+  for: "1",
+  int: "1",
+  pre: "1",
+  vig: "1",
+  deslocamento: "9m | 6□",
+  blocos: [],
+  observacoes: "",
 };
 
 function separarHabilidade(texto: string | null | undefined) {
@@ -35,71 +174,31 @@ function juntarHabilidade(titulo: string, descricao: string) {
   return `${nome.replace(/\.$/, "")}. ${efeito}`;
 }
 
-export function estadoInicial(categoria: Categoria): any {
-  const base = { nome: "", descricao: "", fonteLivro: "Homebrew", fontePagina: "1" };
-
+export function estadoInicial(categoria: Categoria): FormState {
   switch (categoria) {
     case "poderes":
-      return { ...base, tipo: "Geral", elemento: "", preRequisitos: "", afinidade: "" };
+      return { ...FORM_VAZIO, tipo: "Geral" };
     case "equipamentos":
-      return { ...base, tipo: "", subtipo: "", categoria: "", espaco: "", elemento: "", dano: "", critico: "", alcance: "", tipoDano: "", temArma: false, armaTipo: "", empunhadura: "", catArma: "", municao: "" };
+      return { ...FORM_VAZIO };
     case "origens":
-      return { ...base, pericias: "", tecnicaNome: "", tecnicaDescricao: "" };
+      return { ...FORM_VAZIO, pericias: "" };
     case "rituais":
-      return { ...base, elemento: "", circulo: "1", execucao: "", alcance: "", alvo: "", area: "", duracao: "", resistencia: "", aprimoramentos: [] as Aprimoramento[] };
+      return { ...FORM_VAZIO, circulo: "1", aprimoramentos: [] };
     case "trilhas":
-      return {
-        ...base,
-        tipo: "",
-        especial: "",
-        nex10Titulo: "",
-        nex10Descricao: "",
-        nex40Titulo: "",
-        nex40Descricao: "",
-        nex65Titulo: "",
-        nex65Descricao: "",
-        nex99Titulo: "",
-        nex99Descricao: "",
-      };
+      return { ...FORM_VAZIO };
     case "regras":
-      return { ...base, categoria: "" };
+      return { ...FORM_VAZIO };
     case "ameacas":
       return {
-        ...base,
-        vd: "20",
+        ...FORM_VAZIO,
         tipo: "Criatura",
-        tamanho: "Médio",
-        elementos: "",
-        elementosSecundarios: "",
-        grupos: "",
-        apresentacao: "",
-        percepcao: "1d20",
-        iniciativa: "1d20",
-        sentidosExtras: "",
-        defesaValor: "15",
-        fortitude: "1d20",
-        reflexos: "1d20",
-        vontade: "1d20",
-        pv: "50",
-        machucado: "",
-        resistencias: "",
-        imunidades: "",
-        vulnerabilidades: "",
-        agi: "1",
-        for: "1",
-        int: "1",
-        pre: "1",
-        vig: "1",
-        deslocamento: "9m | 6□",
-        pericias: [] as PericiaForm[],
-        blocos: [] as BlocoForm[],
-        observacoes: "",
+        pericias: [],
+        blocos: [],
       };
   }
 }
 
-export function montarPayload(categoria: Categoria, f: any) {
-    // ADICIONADO: id e codigo para o payload final
+export function montarPayload(categoria: Categoria, f: FormState): Record<string, unknown> {
     const comum = {
         id: f.id,
         codigo: f.codigo,
@@ -144,7 +243,7 @@ export function montarPayload(categoria: Categoria, f: any) {
         case "origens":
             return {
                 ...comum,
-                pericias: f.pericias,
+                pericias: typeof f.pericias === "string" ? f.pericias : "",
                 tecnicaNome: f.tecnicaNome,
                 tecnicaDescricao: f.tecnicaDescricao,
             };
@@ -181,7 +280,8 @@ export function montarPayload(categoria: Categoria, f: any) {
                 categoria: csvParaArray(f.categoria),
             };
 
-        case "ameacas":
+        case "ameacas": {
+            const pericias_lista = Array.isArray(f.pericias) ? f.pericias : [];
             return {
                 id: f.id,
                 codigo: f.codigo,
@@ -205,26 +305,23 @@ export function montarPayload(categoria: Categoria, f: any) {
                     vontade: f.vontade,
                 },
                 pv: f.pv === "" ? 0 : Number(f.pv),
-                machucado:
-                    f.machucado === "" || f.machucado === null || f.machucado === undefined
-                        ? null
-                        : Number(f.machucado),
+                machucado: f.machucado === "" ? null : Number(f.machucado),
                 resistencias: csvParaArray(f.resistencias ?? ""),
                 imunidades: csvParaArray(f.imunidades ?? ""),
                 vulnerabilidades: csvParaArray(f.vulnerabilidades ?? ""),
                 atributos: {
-                    agi: f.agi === "" || f.agi === null || f.agi === undefined ? null : Number(f.agi),
-                    for: f.for === "" || f.for === null || f.for === undefined ? null : Number(f.for),
-                    int: f.int === "" || f.int === null || f.int === undefined ? null : Number(f.int),
-                    pre: f.pre === "" || f.pre === null || f.pre === undefined ? null : Number(f.pre),
-                    vig: f.vig === "" || f.vig === null || f.vig === undefined ? null : Number(f.vig),
+                    agi: f.agi === "" ? null : Number(f.agi),
+                    for: f.for === "" ? null : Number(f.for),
+                    int: f.int === "" ? null : Number(f.int),
+                    pre: f.pre === "" ? null : Number(f.pre),
+                    vig: f.vig === "" ? null : Number(f.vig),
                 },
-                pericias: (f.pericias ?? []).map((p: PericiaForm) => ({
+                pericias: pericias_lista.map((p) => ({
                     nome: p.nome.trim(),
                     valor: p.valor.trim(),
                 })),
                 deslocamento: f.deslocamento,
-                blocos: (f.blocos ?? []).map((b: BlocoForm) => ({
+                blocos: (f.blocos ?? []).map((b) => ({
                     secao: b.secao === "tracos" ? "caracteristicas" : b.secao,
                     acao: vazioParaNull(b.acao ?? ""),
                     titulo: b.titulo.trim(),
@@ -235,29 +332,81 @@ export function montarPayload(categoria: Categoria, f: any) {
                 fonteLivro: f.fonteLivro || "Homebrew",
                 fontePagina: f.fontePagina || "1",
             };
+        }
     }
 }
 
-export function itemParaForm(categoria: Categoria, item: any): any {
-  const base = {
-      id: item.id,
-      codigo: item.codigo,
-      nome: item.nome ?? "",
-      descricao: item.descricao ?? "",
-      fonteLivro: item.fonteLivro ?? "Homebrew",
-      fontePagina: item.fontePagina ?? "1",
+export function itemParaForm(categoria: Categoria, rawItem: Record<string, unknown>): FormState {
+  const base: FormState = {
+      ...FORM_VAZIO,
+      id: typeof rawItem.id === "string" ? rawItem.id : undefined,
+      codigo: typeof rawItem.codigo === "number" ? rawItem.codigo : undefined,
+      nome: typeof rawItem.nome === "string" ? rawItem.nome : "",
+      descricao: typeof rawItem.descricao === "string" ? rawItem.descricao : "",
+      fonteLivro: typeof rawItem.fonteLivro === "string" ? rawItem.fonteLivro : "Homebrew",
+      fontePagina:
+          rawItem.fontePagina !== undefined && rawItem.fontePagina !== null
+              ? String(rawItem.fontePagina)
+              : "1",
   };
 
   switch (categoria) {
-      case "poderes":
-          return { ...base, tipo: item.tipo ?? "Geral", elemento: item.elemento ?? "", preRequisitos: item.preRequisitos ?? "", afinidade: item.afinidade ?? "" };
-      case "equipamentos":
-          return { ...base, tipo: (item.tipo ?? []).join(", "), subtipo: item.subtipo ?? "", categoria: item.categoria ?? "", espaco: item.espaco ?? "", elemento: item.elemento ?? "", dano: item.dano ?? "", critico: item.critico ?? "", alcance: item.alcance ?? "", tipoDano: item.tipoDano ?? "", temArma: !!item.arma, armaTipo: item.arma?.armaTipo ?? "", empunhadura: item.arma?.empunhadura ?? "", catArma: item.arma?.catArma ?? "", municao: item.arma?.municao ?? "" };
-      case "origens":
-          return { ...base, pericias: item.pericias ?? "", tecnicaNome: item.tecnicaNome ?? "", tecnicaDescricao: item.tecnicaDescricao ?? "" };
-      case "rituais":
-          return { ...base, elemento: (item.elemento ?? []).join(", "), circulo: String(item.circulo ?? 1), execucao: item.execucao ?? "", alcance: item.alcance ?? "", alvo: item.alvo ?? "", area: item.area ?? "", duracao: item.duracao ?? "", resistencia: item.resistencia ?? "", aprimoramentos: item.aprimoramentos ?? [] };
-      case "trilhas":
+      case "poderes": {
+          const item = rawItem as unknown as Poder;
+          return {
+              ...base,
+              tipo: item.tipo ?? "Geral",
+              elemento: item.elemento ?? "",
+              preRequisitos: item.preRequisitos ?? "",
+              afinidade: item.afinidade ?? "",
+          };
+      }
+      case "equipamentos": {
+          const item = rawItem as unknown as Equipamento;
+          return {
+              ...base,
+              tipo: (item.tipo ?? []).join(", "),
+              subtipo: item.subtipo ?? "",
+              categoria: item.categoria ?? "",
+              espaco: item.espaco !== null && item.espaco !== undefined ? String(item.espaco) : "",
+              elemento: item.elemento ?? "",
+              dano: item.dano ?? "",
+              critico: item.critico ?? "",
+              alcance: item.alcance ?? "",
+              tipoDano: item.tipoDano ?? "",
+              temArma: Boolean(item.arma),
+              armaTipo: item.arma?.armaTipo ?? "",
+              empunhadura: item.arma?.empunhadura ?? "",
+              catArma: item.arma?.catArma ?? "",
+              municao: item.arma?.municao ?? "",
+          };
+      }
+      case "origens": {
+          const item = rawItem as unknown as Origem;
+          return {
+              ...base,
+              pericias: item.pericias ?? "",
+              tecnicaNome: item.tecnicaNome ?? "",
+              tecnicaDescricao: item.tecnicaDescricao ?? "",
+          };
+      }
+      case "rituais": {
+          const item = rawItem as unknown as Ritual;
+          return {
+              ...base,
+              elemento: (item.elemento ?? []).join(", "),
+              circulo: String(item.circulo ?? 1),
+              execucao: item.execucao ?? "",
+              alcance: item.alcance ?? "",
+              alvo: item.alvo ?? "",
+              area: item.area ?? "",
+              duracao: item.duracao ?? "",
+              resistencia: item.resistencia ?? "",
+              aprimoramentos: item.aprimoramentos ?? [],
+          };
+      }
+      case "trilhas": {
+          const item = rawItem as unknown as Trilha;
           const nex10 = separarHabilidade(item.nex10);
           const nex40 = separarHabilidade(item.nex40);
           const nex65 = separarHabilidade(item.nex65);
@@ -275,9 +424,13 @@ export function itemParaForm(categoria: Categoria, item: any): any {
               nex99Titulo: nex99.titulo,
               nex99Descricao: nex99.descricao,
           };
-      case "regras":
+      }
+      case "regras": {
+          const item = rawItem as unknown as Regra;
           return { ...base, categoria: (item.categoria ?? []).join(", ") };
-      case "ameacas":
+      }
+      case "ameacas": {
+          const item = rawItem as unknown as Ameaca;
           return {
               ...base,
               vd: String(item.vd ?? 0),
@@ -305,11 +458,11 @@ export function itemParaForm(categoria: Categoria, item: any): any {
               pre: item.atributos?.pre !== null && item.atributos?.pre !== undefined ? String(item.atributos.pre) : "",
               vig: item.atributos?.vig !== null && item.atributos?.vig !== undefined ? String(item.atributos.vig) : "",
               deslocamento: item.deslocamento ?? "",
-              pericias: (item.pericias ?? []).map((p: any) => ({
+              pericias: (item.pericias ?? []).map((p) => ({
                   nome: p.nome ?? "",
                   valor: p.valor ?? "",
               })),
-              blocos: (item.blocos ?? []).map((b: any) => ({
+              blocos: (item.blocos ?? []).map((b) => ({
                   secao: b.secao === "tracos" || !b.secao ? "caracteristicas" : b.secao,
                   acao: b.acao ?? "",
                   titulo: b.titulo ?? "",
@@ -318,6 +471,7 @@ export function itemParaForm(categoria: Categoria, item: any): any {
               })),
               observacoes: item.observacoes ?? "",
           };
+      }
       default:
           return base;
   }

@@ -1,12 +1,7 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { capitalizeFirst } from "@/lib/categorias";
 import MarkdownRenderer from "./markdown-renderer";
-
-const capitalizeFirst = (str: string | null | undefined) => {
-  if (!str) return "";
-  const s = String(str);
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
 
 export function ExpandableTextToggle({
   expanded,
@@ -20,7 +15,7 @@ export function ExpandableTextToggle({
       type="button"
       onClick={onClick}
       aria-expanded={expanded}
-      className="inline-flex cursor-pointer items-center bg-black/5 dark:bg-emerald-500/15 gap-0.5 px-1.5 py-0.5 font-special text-[11px] text-black/80 dark:text-emerald-300 transition-colors hover:bg-black/10 dark:hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-800"
+      className="inline-flex cursor-pointer items-center bg-black/5 dark:bg-emerald-500/15 gap-0.5 px-1.5 py-0.5 font-special text-[11px] text-black/80 dark:text-emerald-300 transition-colors hover:bg-black/10 dark:hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-800 print:hidden"
     >
       {expanded ? "Recolher" : "Expandir"}
       <ChevronDown className={`size-2.5 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
@@ -28,7 +23,7 @@ export function ExpandableTextToggle({
   );
 }
 
-export default function ExpandableText({
+const ExpandableText = memo(function ExpandableText({
   text,
   limit = 160,
   forceExpand = false,
@@ -37,26 +32,39 @@ export default function ExpandableText({
   limit?: number;
   forceExpand?: boolean;
 }) {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [is_expanded, setIsExpanded] = useState(false);
 
-  const textoCompleto = capitalizeFirst(text);
-  const cabe = forceExpand || textoCompleto.length <= limit;
-  const isCollapsedExcerpt = !forceExpand && !isExpanded && !cabe;
-  const textoExibido = isCollapsedExcerpt ? `${textoCompleto.substring(0, limit)}...` : textoCompleto;
+  const texto_completo = capitalizeFirst(text);
+  const cabe = forceExpand || texto_completo.length <= limit;
+  const is_collapsed_excerpt = !forceExpand && !is_expanded && !cabe;
+  const texto_exibido = is_collapsed_excerpt ? `${texto_completo.substring(0, limit)}...` : texto_completo;
 
   if (!text) return null;
 
   return (
     <div className="text-sm text-justify text-gray-800 dark:text-zinc-300 leading-relaxed [&_.prose]:text-sm [&_p]:mb-2 last:[&_p]:mb-0">
-      <MarkdownRenderer content={textoExibido} isCompact inline={isCollapsedExcerpt} />
+      {is_collapsed_excerpt ? (
+        <>
+          <span className="print:hidden">
+            <MarkdownRenderer content={texto_exibido} isCompact inline />
+          </span>
+          <div className="hidden print:block">
+            <MarkdownRenderer content={texto_completo} isCompact />
+          </div>
+        </>
+      ) : (
+        <MarkdownRenderer content={texto_completo} isCompact />
+      )}
       {!cabe && !forceExpand && (
-        <div className={isCollapsedExcerpt ? "inline" : "mt-1"}>
+        <div className={is_collapsed_excerpt ? "inline print:hidden" : "mt-1 print:hidden"}>
           <ExpandableTextToggle
-            expanded={isExpanded}
-            onClick={() => setIsExpanded(!isExpanded)}
+            expanded={is_expanded}
+            onClick={() => setIsExpanded(!is_expanded)}
           />
         </div>
       )}
     </div>
   );
-}
+});
+
+export default ExpandableText;

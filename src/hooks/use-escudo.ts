@@ -1,143 +1,36 @@
-import { useCallback, useEffect, useState } from "react";
-import type { Categoria } from "@/context/DataContext";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    GRID_COLS,
+    GRID_ROWS,
+    EVENTO_ESCUDO_ATUALIZADO,
+    criarAba,
+    criarSlot,
+    criarSlotItem,
+    criarPainel,
+    carregarEstadoEscudo,
+    salvarEstadoEscudo,
+    type TipoEspecial,
+    type DirecaoMesclagem,
+    type ConteudoAba,
+    type AbaSlot,
+    type SlotContainer,
+    type SlotItem,
+    type Painel,
+    type OpcaoMesclagem,
+    type EstadoEscudo,
+} from "@/lib/escudo-storage";
 
-export const GRID_COLS = 3;
-export const GRID_ROWS = 2;
-export const TOTAL_CELULAS = GRID_COLS * GRID_ROWS;
-export const SLOTS_POR_PAINEL = TOTAL_CELULAS;
-
-const CHAVE_STORAGE = "vdo-escudo-v2";
-const CHAVE_LEGADO = "vdo-escudo-v1";
-
-export type TipoEspecial = "iniciativa" | "dados" | "condicoes" | "anotacoes";
-export type DirecaoMesclagem = "baixo" | "cima" | "direita" | "esquerda";
-
-export type ConteudoAba =
-    | { tipo: "registro"; categoria: Categoria; itemId: string }
-    | { tipo: TipoEspecial; dados?: unknown };
-
-export interface AbaSlot {
-    id: string;
-    conteudo: ConteudoAba;
-}
-
-export interface SlotContainer {
-    id: string;
-    abaAtivaId: string;
-    abas: AbaSlot[];
-}
-
-export interface SlotItem {
-    id: string;
-    col: number;
-    row: number;
-    colSpan: number;
-    rowSpan: number;
-    conteudo: SlotContainer | null;
-}
-
-export interface Painel {
-    id: string;
-    nome: string;
-    slots: SlotItem[];
-}
-
-export interface OpcaoMesclagem {
-    direcao: DirecaoMesclagem;
-    rotulo: string;
-    tamanhoFinal: string;
-}
-
-interface EstadoEscudo {
-    paineis: Painel[];
-    ativoId: string;
-}
-
-interface SlotSalvo {
-    id?: string;
-    abaAtivaId?: string;
-    abas?: AbaSlot[];
-    tipo?: string;
-    categoria?: Categoria;
-    itemId?: string;
-    dados?: unknown;
-}
-
-export const novoId = (): string => crypto.randomUUID();
-
-export const criarAba = (conteudo: ConteudoAba): AbaSlot => ({
-    id: novoId(),
-    conteudo,
-});
-
-export function criarSlot(aba: AbaSlot): SlotContainer {
-    return {
-        id: novoId(),
-        abaAtivaId: aba.id,
-        abas: [aba],
-    };
-}
-
-export function criarSlotItem(
-    col: number,
-    row: number,
-    col_span = 1,
-    row_span = 1,
-    conteudo: SlotContainer | null = null
-): SlotItem {
-    return {
-        id: novoId(),
-        col,
-        row,
-        colSpan: col_span,
-        rowSpan: row_span,
-        conteudo,
-    };
-}
-
-function criarSlotsIniciais(): SlotItem[] {
-    const slots_iniciais: SlotItem[] = [];
-    for (let r = 0; r < GRID_ROWS; r++) {
-        for (let c = 0; c < GRID_COLS; c++) {
-            slots_iniciais.push(criarSlotItem(c, r, 1, 1, null));
-        }
-    }
-    return slots_iniciais;
-}
-
-function criarPainel(nome_painel: string): Painel {
-    return {
-        id: novoId(),
-        nome: nome_painel,
-        slots: criarSlotsIniciais(),
-    };
-}
-
-function normalizarSlot(dados_brutos: SlotSalvo | SlotContainer | null | undefined): SlotContainer | null {
-    if (!dados_brutos) return null;
-
-    if ("abas" in dados_brutos && Array.isArray(dados_brutos.abas) && dados_brutos.abas.length > 0) {
-        const aba_ativa_id = dados_brutos.abas.some((a) => a.id === dados_brutos.abaAtivaId)
-            ? dados_brutos.abaAtivaId!
-            : dados_brutos.abas[0].id;
-        return {
-            id: dados_brutos.id ?? novoId(),
-            abaAtivaId: aba_ativa_id,
-            abas: dados_brutos.abas,
-        };
-    }
-
-    if ("tipo" in dados_brutos && dados_brutos.tipo) {
-        const conteudo = (
-            dados_brutos.tipo === "registro"
-                ? { tipo: "registro", categoria: dados_brutos.categoria, itemId: dados_brutos.itemId }
-                : { tipo: dados_brutos.tipo, dados: dados_brutos.dados }
-        ) as ConteudoAba;
-        return criarSlot(criarAba(conteudo));
-    }
-
-    return null;
-}
+export {
+    type TipoEspecial,
+    type DirecaoMesclagem,
+    type ConteudoAba,
+    type AbaSlot,
+    type SlotContainer,
+    type SlotItem,
+    type Painel,
+    type OpcaoMesclagem,
+    type EstadoEscudo,
+};
 
 export function encontrarSlotNaCelula(slots: SlotItem[], row: number, col: number): SlotItem | undefined {
     return slots.find(
@@ -423,85 +316,73 @@ function aplicarReorganizacao(slots: SlotItem[], origem_id: string, destino_id: 
     });
 }
 
-function normalizarPainel(painel_bruto: Painel): Painel {
-    if (!painel_bruto || typeof painel_bruto !== "object") return criarPainel("Mesa 1");
-
-    const nome_normalizado =
-        typeof painel_bruto.nome === "string" && painel_bruto.nome.trim() ? painel_bruto.nome.trim() : "Mesa";
-    const painel_id = typeof painel_bruto.id === "string" ? painel_bruto.id : novoId();
-
-    if (Array.isArray(painel_bruto.slots)) {
-        const coordenadas_validas = painel_bruto.slots.every(
-            (s) =>
-                s &&
-                typeof s.col === "number" &&
-                typeof s.row === "number" &&
-                typeof s.colSpan === "number" &&
-                typeof s.rowSpan === "number"
-        );
-
-        if (coordenadas_validas) {
-            const area_total = painel_bruto.slots.reduce((acc, s) => acc + s.colSpan * s.rowSpan, 0);
-            if (area_total === TOTAL_CELULAS) {
-                const slots_formatados = painel_bruto.slots.map((s) => ({
-                    id: s.id ?? novoId(),
-                    col: s.col,
-                    row: s.row,
-                    colSpan: s.colSpan,
-                    rowSpan: s.rowSpan,
-                    conteudo: normalizarSlot(s.conteudo ?? (s as unknown as SlotSalvo)),
-                }));
-                return { id: painel_id, nome: nome_normalizado, slots: slots_formatados };
-            }
-        }
-
-        const slots_iniciais = criarSlotsIniciais();
-        painel_bruto.slots.slice(0, 6).forEach((slot_bruto, idx) => {
-            if (slot_bruto) {
-                const container_normalizado = normalizarSlot(
-                    (slot_bruto as SlotItem).conteudo !== undefined
-                        ? (slot_bruto as SlotItem).conteudo
-                        : (slot_bruto as unknown as SlotSalvo)
-                );
-                if (container_normalizado) {
-                    slots_iniciais[idx].conteudo = container_normalizado;
-                }
-            }
-        });
-        return { id: painel_id, nome: nome_normalizado, slots: slots_iniciais };
-    }
-
-    return criarPainel(nome_normalizado);
-}
-
-function carregarEstadoInicial(): EstadoEscudo {
-    try {
-        const serializado = localStorage.getItem(CHAVE_STORAGE) ?? localStorage.getItem(CHAVE_LEGADO);
-        if (serializado) {
-            const decodificado = JSON.parse(serializado);
-            if (Array.isArray(decodificado?.paineis) && decodificado.paineis.length > 0) {
-                const paineis: Painel[] = decodificado.paineis.map(normalizarPainel);
-                const ativo_id = paineis.some((p) => p.id === decodificado.ativoId)
-                    ? decodificado.ativoId
-                    : paineis[0].id;
-                return { paineis, ativoId: ativo_id };
-            }
-        }
-    } catch {
-        // Inicializa novo estado em caso de falha de leitura
-    }
-    const painel_padrao = criarPainel("Mesa 1");
-    return { paineis: [painel_padrao], ativoId: painel_padrao.id };
-}
+const DEBOUNCE_SALVAR_MS = 250;
 
 export function useEscudo() {
-    const [estado, setEstado] = useState<EstadoEscudo>(carregarEstadoInicial);
+    const [estado, setEstado] = useState<EstadoEscudo>(carregarEstadoEscudo);
+    const origem_externa_ref = useRef(false);
+    const primeira_montagem_ref = useRef(true);
+    const estado_pendente_ref = useRef<EstadoEscudo | null>(null);
+    const timer_salvar_ref = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
-        localStorage.setItem(CHAVE_STORAGE, JSON.stringify(estado));
+        if (primeira_montagem_ref.current) {
+            primeira_montagem_ref.current = false;
+            return;
+        }
+        if (origem_externa_ref.current) {
+            origem_externa_ref.current = false;
+            return;
+        }
+
+        estado_pendente_ref.current = estado;
+        if (timer_salvar_ref.current) clearTimeout(timer_salvar_ref.current);
+        timer_salvar_ref.current = setTimeout(() => {
+            timer_salvar_ref.current = null;
+            if (estado_pendente_ref.current) {
+                salvarEstadoEscudo(estado_pendente_ref.current, "hook");
+                estado_pendente_ref.current = null;
+            }
+        }, DEBOUNCE_SALVAR_MS);
     }, [estado]);
 
-    const painel_ativo = estado.paineis.find((p) => p.id === estado.ativoId) ?? estado.paineis[0];
+    useEffect(() => {
+        const flushPendente = () => {
+            if (timer_salvar_ref.current) {
+                clearTimeout(timer_salvar_ref.current);
+                timer_salvar_ref.current = null;
+            }
+            if (estado_pendente_ref.current) {
+                salvarEstadoEscudo(estado_pendente_ref.current, "hook");
+                estado_pendente_ref.current = null;
+            }
+        };
+
+        window.addEventListener("pagehide", flushPendente);
+        window.addEventListener("beforeunload", flushPendente);
+        return () => {
+            window.removeEventListener("pagehide", flushPendente);
+            window.removeEventListener("beforeunload", flushPendente);
+            flushPendente();
+        };
+    }, []);
+
+    useEffect(() => {
+        const aoAtualizarExterno = (e: Event) => {
+            const detail = (e as CustomEvent<{ origem?: string; estado?: EstadoEscudo }>).detail;
+            if (detail?.origem === "hook") return;
+            origem_externa_ref.current = true;
+            setEstado(detail?.estado ?? carregarEstadoEscudo());
+        };
+
+        window.addEventListener(EVENTO_ESCUDO_ATUALIZADO, aoAtualizarExterno);
+        return () => window.removeEventListener(EVENTO_ESCUDO_ATUALIZADO, aoAtualizarExterno);
+    }, []);
+
+    const painel_ativo = useMemo(
+        () => estado.paineis.find((p) => p.id === estado.ativoId) ?? estado.paineis[0],
+        [estado.paineis, estado.ativoId]
+    );
 
     const atualizarPainel = useCallback((painel_id: string, atualizador: (p: Painel) => Painel) => {
         setEstado((anterior) => ({
@@ -558,6 +439,33 @@ export function useEscudo() {
                             ...slot.conteudo,
                             abaAtivaId: nova_aba.id,
                             abas: [...slot.conteudo.abas, nova_aba],
+                        },
+                    };
+                }),
+            }));
+        },
+        [atualizarPainel]
+    );
+
+    const reordenarAbas = useCallback(
+        (painel_id: string, slot_id: string, origem_aba_id: string, destino_aba_id: string) => {
+            if (origem_aba_id === destino_aba_id) return;
+            atualizarPainel(painel_id, (p) => ({
+                ...p,
+                slots: p.slots.map((slot) => {
+                    if (slot.id !== slot_id || !slot.conteudo) return slot;
+                    const abas = [...slot.conteudo.abas];
+                    const idx_origem = abas.findIndex((a) => a.id === origem_aba_id);
+                    const idx_destino = abas.findIndex((a) => a.id === destino_aba_id);
+                    if (idx_origem === -1 || idx_destino === -1) return slot;
+
+                    const [movida] = abas.splice(idx_origem, 1);
+                    abas.splice(idx_destino, 0, movida);
+                    return {
+                        ...slot,
+                        conteudo: {
+                            ...slot.conteudo,
+                            abas,
                         },
                     };
                 }),
@@ -672,6 +580,7 @@ export function useEscudo() {
         adicionarAba,
         removerAba,
         selecionarAba,
+        reordenarAbas,
         atualizarConteudoAba,
         mesclarSlot,
         separarSlot,

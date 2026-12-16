@@ -1,4 +1,5 @@
-import { useData, type Categoria } from "@/context/DataContext";
+import { memo, useMemo } from "react";
+import { useData, type Categoria } from "@/context/data-context";
 import ItemCard from "@/components/ui/item-card";
 import ThreatSheet from "@/components/ui/threat-sheet";
 
@@ -9,9 +10,14 @@ interface SlotRegistroProps {
     itemId: string;
 }
 
-export default function SlotRegistro({ categoria, itemId }: SlotRegistroProps) {
+const SlotRegistro = memo(function SlotRegistro({ categoria, itemId }: SlotRegistroProps) {
     const data = useData();
-    const item_registro = (data[categoria] as ItemDoCard[]).find((i) => i.id === itemId);
+    const lista_categoria = data[categoria] as ItemDoCard[];
+
+    const item_registro = useMemo(
+        () => lista_categoria.find((item) => item.id === itemId),
+        [lista_categoria, itemId]
+    );
 
     if (!item_registro) {
         return (
@@ -24,10 +30,21 @@ export default function SlotRegistro({ categoria, itemId }: SlotRegistroProps) {
     return (
         <div className="h-full min-h-0 overflow-y-auto p-3.5 sm:p-4">
             {categoria === "ameacas" ? (
-                <ThreatSheet ameaca={item_registro as Parameters<typeof ThreatSheet>[0]["ameaca"]} />
+                <ThreatSheet
+                    ameaca={item_registro as Parameters<typeof ThreatSheet>[0]["ameaca"]}
+                    hideEscudoPin
+                />
             ) : (
-                <ItemCard item={item_registro} categoria={categoria} expandAll withoutPaper />
+                <ItemCard
+                    item={item_registro}
+                    categoria={categoria}
+                    expandAll
+                    withoutPaper
+                    hideEscudoPin
+                />
             )}
         </div>
     );
-}
+});
+
+export default SlotRegistro;

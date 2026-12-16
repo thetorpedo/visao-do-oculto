@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from "react";
-import type { Categoria } from "@/context/DataContext";
+import type { Categoria } from "@/context/data-context";
 import PaperDiv from "@/components/ui/paper-div";
 import { cn } from "@/lib/utils";
 import {
@@ -13,6 +13,7 @@ import RegistroPicker from "./components/registro-picker";
 import SlotConteudo from "./components/slot-conteudo";
 import SlotTabs from "./components/slot-tabs";
 import SlotVazio from "./components/slot-vazio";
+import { confirmarAcao, toast } from "@/stores/use-toast";
 
 interface AlvoPicker {
     slotId: string;
@@ -54,6 +55,7 @@ export default function Escudo() {
         adicionarAba,
         removerAba,
         selecionarAba,
+        reordenarAbas,
         atualizarConteudoAba,
         mesclarSlot,
         separarSlot,
@@ -81,6 +83,23 @@ export default function Escudo() {
         setAlvoPicker(null);
     };
 
+    const handleRemoverPainel = async (id: string) => {
+        const alvo = paineis.find((p) => p.id === id);
+        if (!alvo) return;
+        const tem_conteudo = alvo.slots.some((s) => s.conteudo !== null);
+        if (tem_conteudo) {
+            const confirmado = await confirmarAcao({
+                titulo: `Remover "${alvo.nome}"`,
+                mensagem: "Esta mesa possui slots preenchidos. Deseja realmente removê-la?",
+                textoConfirmar: "Remover",
+                variante: "destructive",
+            });
+            if (!confirmado) return;
+        }
+        removerPainel(id);
+        toast.info(`Mesa "${alvo.nome}" removida.`);
+    };
+
     const handleDragStart = (slot_id: string) => (e: DragEvent) => {
         e.dataTransfer.setData("text/plain", slot_id);
         e.dataTransfer.effectAllowed = "move";
@@ -93,6 +112,7 @@ export default function Escudo() {
     };
 
     const handleDragOver = (e: DragEvent) => {
+        if (e.dataTransfer.types.includes("application/x-vdo-tab")) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
     };
@@ -111,6 +131,7 @@ export default function Escudo() {
     };
 
     const handleDrop = (destino_slot_id: string) => (e: DragEvent) => {
+        if (e.dataTransfer.types.includes("application/x-vdo-tab")) return;
         e.preventDefault();
         const origem_id = e.dataTransfer.getData("text/plain") || arrastando_slot_id;
         if (origem_id && origem_id !== destino_slot_id) {
@@ -121,14 +142,14 @@ export default function Escudo() {
     };
 
     return (
-        <div className="relative flex h-screen max-h-screen w-full select-none flex-col items-center justify-start overflow-hidden bg-[#453b13] bg-[radial-gradient(#5b4f21_1px,transparent_1px)] bg-size-[16px_16px] px-2 dark:bg-[#040c07] dark:bg-[radial-gradient(#123520_1px,transparent_1px)]">
+        <div className="relative flex h-screen max-h-screen w-full select-none flex-col items-center justify-start overflow-hidden bg-[#453b13] bg-[radial-gradient(#5b4f21_1px,transparent_1px)] bg-size-[16px_16px] px-2 dark:bg-[#0b371b] dark:bg-[radial-gradient(#1b6637_1px,transparent_1px)]">
             <main className="relative z-10 mx-auto flex h-full min-h-0 w-full flex-1 flex-col pt-10 pb-2 sm:pt-12 sm:pb-3 lg:pt-11 lg:pb-3 dark:pt-2 sm:dark:pt-2.5 lg:dark:pt-2 dark:pb-2 sm:dark:pb-2.5 lg:dark:pb-2">
                 <BarraPasta
                     paineis={paineis}
                     ativoId={painel_id}
                     onSelecionar={setAtivo}
                     onAdicionar={adicionarPainel}
-                    onRemover={removerPainel}
+                    onRemover={handleRemoverPainel}
                     onRenomear={renomearPainel}
                 />
 
@@ -185,6 +206,7 @@ export default function Escudo() {
                                     {container_slot && aba_ativa ? (
                                         <PaperDiv className="min-h-0 overflow-visible p-0!">
                                             <SlotTabs
+                                                slotId={slot_item.id}
                                                 abas={container_slot.abas}
                                                 abaAtivaId={container_slot.abaAtivaId}
                                                 colSpan={slot_item.colSpan}
@@ -202,6 +224,14 @@ export default function Escudo() {
                                                 }
                                                 onRemoverAba={(aba_id) =>
                                                     removerAba(painel_id, slot_item.id, aba_id)
+                                                }
+                                                onReordenarAbas={(origem_aba_id, destino_aba_id) =>
+                                                    reordenarAbas(
+                                                        painel_id,
+                                                        slot_item.id,
+                                                        origem_aba_id,
+                                                        destino_aba_id
+                                                    )
                                                 }
                                                 onAdicionarRegistro={() =>
                                                     setAlvoPicker({ slotId: slot_item.id })

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useData, type Categoria } from "@/context/DataContext";
+import { useData, type Categoria } from "@/context/data-context";
 import { cn } from "@/lib/utils";
 import FolderDiv from "@/components/ui/folder-div";
 import PaperDiv from "@/components/ui/paper-div";
-import { normalizarTexto, removerMarkdown } from "../escudo-utils";
+import { normalizarTexto, removerMarkdown, compararNomesPtBr } from "@/utils/search-utils";
 
 const ROTULO_CATEGORIA: Record<Categoria, string> = {
     poderes: "Poder",
@@ -59,7 +59,7 @@ interface ItemBusca {
     nome: string;
     nomeNormalizado: string;
     categoria: Categoria;
-    descricao?: string | null;
+    descricaoLimpa: string;
     descricaoNormalizada: string;
     fonteLivro?: string;
 }
@@ -89,6 +89,7 @@ export default function RegistroPicker({ onSelect, onClose }: RegistroPickerProp
     const { poderes, rituais, equipamentos, origens, trilhas, regras, ameacas } = useData();
     const [categoria_filtro, setCategoriaFiltro] = useState<Categoria | "todos">("todos");
     const [busca, setBusca] = useState("");
+    const busca_diferida = useDeferredValue(busca);
     const [indice_selecionado, setIndiceSelecionado] = useState(0);
     const input_ref = useRef<HTMLInputElement>(null);
     const item_refs = useRef<(HTMLDivElement | null)[]>([]);
@@ -119,13 +120,14 @@ export default function RegistroPicker({ onSelect, onClose }: RegistroPickerProp
         return CATEGORIAS.flatMap((categoria) =>
             dados_listas[categoria].map((item_registro) => {
                 const desc = descricaoDoItem(categoria, item_registro);
+                const descricao_limpa = desc ? removerMarkdown(desc) : "";
                 return {
                     id: item_registro.id,
                     nome: item_registro.nome,
                     nomeNormalizado: normalizarTexto(item_registro.nome),
                     categoria,
-                    descricao: desc,
-                    descricaoNormalizada: normalizarTexto(desc ?? ""),
+                    descricaoLimpa: descricao_limpa,
+                    descricaoNormalizada: normalizarTexto(descricao_limpa),
                     fonteLivro: item_registro.fonteLivro,
                 };
             })
@@ -133,7 +135,7 @@ export default function RegistroPicker({ onSelect, onClose }: RegistroPickerProp
     }, [poderes, rituais, equipamentos, origens, trilhas, regras, ameacas]);
 
     const resultados = useMemo(() => {
-        const termo_busca = normalizarTexto(busca.trim());
+        const termo_busca = normalizarTexto(busca_diferida.trim());
 
         const lista_filtrada = todos_itens.filter((item) => {
             const corresponde_categoria =
@@ -153,9 +155,9 @@ export default function RegistroPicker({ onSelect, onClose }: RegistroPickerProp
                 const b_inicia = b.nomeNormalizado.startsWith(termo_busca);
                 if (a_inicia !== b_inicia) return a_inicia ? -1 : 1;
             }
-            return a.nome.localeCompare(b.nome);
+            return compararNomesPtBr(a.nome, b.nome);
         });
-    }, [todos_itens, categoria_filtro, busca]);
+    }, [todos_itens, categoria_filtro, busca_diferida]);
 
     useEffect(() => {
         item_refs.current[indice_selecionado]?.scrollIntoView({ block: "nearest" });
@@ -269,9 +271,9 @@ export default function RegistroPicker({ onSelect, onClose }: RegistroPickerProp
                                         </div>
                                     </div>
 
-                                    {item.descricao && (
+                                    {item.descricaoLimpa && (
                                         <p className="mt-1 line-clamp-1 text-xs text-black/70 dark:text-zinc-400">
-                                            {removerMarkdown(item.descricao)}
+                                            {item.descricaoLimpa}
                                         </p>
                                     )}
                                 </PaperDiv>

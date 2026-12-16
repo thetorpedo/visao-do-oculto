@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Check, Edit2, Maximize2, Minimize2, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useUI } from "@/context/UiContext";
+import { useUI } from "@/context/ui-context";
 import { cn } from "@/lib/utils";
+import { selecionarAoFocar } from "../escudo-utils";
 import type { Painel } from "@/hooks/use-escudo";
 
 const ABA_BASE =
@@ -90,8 +91,6 @@ function MesaTab({
     const [is_editando, setIsEditando] = useState(false);
     const [nome_painel, setNomePainel] = useState(painel.nome);
 
-    if (!ativo && is_editando) setIsEditando(false);
-
     useEffect(() => {
         if (ativo && tab_ref.current) {
             tab_ref.current.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
@@ -120,11 +119,7 @@ function MesaTab({
                         autoFocus
                         value={nome_painel}
                         onChange={(e) => setNomePainel(e.target.value)}
-                        onFocus={(e) => {
-                            const el = e.currentTarget;
-                            el.select();
-                            requestAnimationFrame(() => el.select());
-                        }}
+                        onFocus={selecionarAoFocar}
                         onKeyDown={(e) => {
                             if (e.key === "Enter") salvarNomePainel();
                             if (e.key === "Escape") setIsEditando(false);
@@ -149,10 +144,11 @@ function MesaTab({
                     <span className={TEXTO_ABA}>{painel.nome}</span>
 
                     {ativo && (
-                        <div className="ml-1 flex shrink-0 items-center gap-1">
+                        <div className="ml-1 flex shrink-0 items-center gap-0.5">
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
+                                title="Renomear mesa"
                                 className="hover:border hover:border-dashed hover:border-black hover:bg-transparent hover:text-black"
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -165,6 +161,7 @@ function MesaTab({
                                 <Button
                                     variant="ghost"
                                     size="icon-sm"
+                                    title="Remover mesa"
                                     className="hover:border hover:border-dashed hover:border-red-900 hover:bg-transparent hover:text-red-900"
                                     onClick={(e) => {
                                         e.stopPropagation();

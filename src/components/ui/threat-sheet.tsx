@@ -1,27 +1,74 @@
-import { Pencil } from "lucide-react";
+import { memo, useCallback, useState } from "react";
 import type { Ameaca } from "@/lib/schemas";
-import { useData } from "@/context/DataContext";
-import { useUI } from "@/context/UiContext";
-import { corElemento, estiloBadgeTipo } from "@/utils/badgeUtils";
+import { useData } from "@/context/data-context";
+import { useUI } from "@/context/ui-context";
+import { BADGE_CLASS, corElemento, estiloBadgeTipo } from "@/utils/badge-utils";
+import { parsePaginaParaLeitor } from "@/lib/categorias";
 import ExpandableText from "./expandable-text";
 import MarkdownRenderer from "./markdown-renderer";
 import Source from "./source";
-import { badgeClass } from "./item-card";
-import SaveButton from "@/pages/favoritos/components/save-button";
+import ItemActionsBar from "./item-actions-bar";
+import { ItemNoteBox } from "./item-note";
+import RollChip from "./roll-chip";
+import { AutoLinkProvider } from "@/context/auto-link-context";
+import { ehExpressaoDadoValida } from "@/lib/dice";
 
-const badgeSmall =
+const BADGE_SMALL =
     "text-xs uppercase font-daisy px-2 py-0.5 border whitespace-nowrap inline-flex items-center justify-center";
 
+const ELEMENTOS_TAG = new Set(["Sangue", "Morte", "Energia", "Conhecimento", "Medo", "Intenção", "Transmissão"]);
+
 function corTagBloco(tag: string) {
-    const primeiraPalavra = tag.split(" ")[0];
-    if (
-        ["Sangue", "Morte", "Energia", "Conhecimento", "Medo", "Intenção", "Transmissão"].includes(
-            primeiraPalavra
-        )
-    ) {
-        return corElemento(primeiraPalavra);
-    }
-    return estiloBadgeTipo("default");
+    const primeira_palavra = tag.split(" ")[0];
+    return ELEMENTOS_TAG.has(primeira_palavra) ? corElemento(primeira_palavra) : estiloBadgeTipo("default");
+}
+
+function SecaoBlocos({
+    titulo,
+    prefixoChave,
+    blocos,
+}: {
+    titulo: string;
+    prefixoChave: string;
+    blocos: Ameaca["blocos"];
+}) {
+    if (blocos.length === 0) return null;
+
+    return (
+        <div className="space-y-2">
+            <h3 className="font-special text-xs uppercase tracking-widest text-white bg-black px-3 py-1">
+                {titulo}
+            </h3>
+            <div className="space-y-2">
+                {blocos.map((bloco, indice) => (
+                    <div
+                        key={`${prefixoChave}-${indice}`}
+                        className="bg-white/60 border border-dashed border-gray-400 p-3 space-y-1.5"
+                    >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {bloco.acao && (
+                                <span className="text-[11px] font-special uppercase bg-black text-white px-2 py-0.5">
+                                    {bloco.acao} ◆
+                                </span>
+                            )}
+                            <span className="font-special font-bold text-sm uppercase text-black">
+                                {bloco.titulo}
+                            </span>
+                            {bloco.tags.map((tag) => (
+                                <span
+                                    key={tag}
+                                    className={`${BADGE_SMALL} ${corTagBloco(tag)} text-[10px]`}
+                                >
+                                    {tag}
+                                </span>
+                            ))}
+                        </div>
+                        <MarkdownRenderer content={bloco.descricao} isCompact />
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
 }
 
 function LinhaFicha({
@@ -47,25 +94,38 @@ interface ThreatSheetProps {
     ameaca: Ameaca;
     hideChrome?: boolean;
     isPreview?: boolean;
+    hideEscudoPin?: boolean;
 }
 
-export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = false }: ThreatSheetProps) {
-    const { abrirLeitor, abrirEditar } = useUI();
-    const { fontes } = useData();
+const ThreatSheet = memo(function ThreatSheet({
+    ameaca,
+    hideChrome = false,
+    isPreview = false,
+    hideEscudoPin = false,
+}: ThreatSheetProps) {
+    const { abrirLeitor, abrirEditar, preferencias } = useUI();
+    const { fontesIndex: fontes_index } = useData();
+    const [editando_nota, setEditandoNota] = useState(false);
+    const click_to_roll = !isPreview && preferencias.clickToRoll;
 
-    const fonteConfig =
-        fontes[ameaca.fonteLivro] ??
-        Object.values(fontes).find(
-            (f) => f.label === ameaca.fonteLivro || f.id === ameaca.fonteLivro
-        );
+    const handleToggleNota = useCallback(() => setEditandoNota((atual) => !atual), []);
+    const handleIniciarNota = useCallback(() => setEditandoNota(true), []);
+    const handleFecharNota = useCallback(() => setEditandoNota(false), []);
+    const handleEditar = useCallback(() => abrirEditar("ameacas", ameaca), [abrirEditar, ameaca]);
 
-    const paginaBruta = ameaca.fontePagina;
-    const paginaParaLeitor =
-        paginaBruta === "~" || !paginaBruta || Number.isNaN(Number(paginaBruta))
-            ? "~"
-            : parseInt(String(paginaBruta), 10);
+    const renderValorRolavel = (valor: string | null | undefined, label: string) => {
+        if (!valor) return null;
+        if (click_to_roll && ehExpressaoDadoValida(valor)) {
+            return <RollChip formula={valor} label={label} origem={ameaca.nome} />;
+        }
+        return valor;
+    };
 
-    const machucadoValor = ameaca.machucado ?? Math.floor(ameaca.pv / 2);
+    const fonte_config = fontes_index.get(ameaca.fonteLivro);
+    const pagina_bruta = ameaca.fontePagina;
+    const pagina_para_leitor = parsePaginaParaLeitor(pagina_bruta);
+
+    const machucado_valor = ameaca.machucado ?? Math.floor(ameaca.pv / 2);
 
     const blocos = ameaca.blocos ?? [];
     const caracteristicas = blocos.filter(
@@ -77,7 +137,6 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
 
     return (
         <div className="flex flex-col h-full w-full text-black">
-            {/* Cabeçalho fixo no topo (como em Regras.tsx) */}
             {!hideChrome && (
                 <div className="mb-4 border-b border-gray-400 border-dashed pb-4 shrink-0">
                     <div className="flex justify-between items-start mb-3 gap-3">
@@ -101,16 +160,16 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                             </div>
 
                             {!isPreview && (
-                                <>
-                                    <button
-                                        onClick={() => abrirEditar("ameacas", ameaca)}
-                                        className="flex items-center justify-center p-1.5 transition-colors hover:bg-gray-200 cursor-pointer rounded"
-                                        title="Editar"
-                                    >
-                                        <Pencil className="size-5 transition-all text-gray-500 hover:text-black" />
-                                    </button>
-                                    <SaveButton itemId={ameaca.id} categoria="ameacas" />
-                                </>
+                                <ItemActionsBar
+                                    categoria="ameacas"
+                                    itemId={ameaca.id}
+                                    nome={ameaca.nome}
+                                    item={ameaca as unknown as Record<string, unknown>}
+                                    onToggleNota={handleToggleNota}
+                                    onEditar={handleEditar}
+                                    hideEscudoPin={hideEscudoPin}
+                                    className="flex items-center gap-1 print:hidden"
+                                />
                             )}
                         </div>
                     </div>
@@ -119,14 +178,14 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                         <div className="flex flex-col gap-1.5">
                             <div className="flex flex-wrap gap-2">
                                 {ameaca.elementos.map((el) => (
-                                    <span key={`p-${el}`} className={`${badgeClass} ${corElemento(el)}`}>
+                                    <span key={`p-${el}`} className={`${BADGE_CLASS} ${corElemento(el)}`}>
                                         {el}
                                     </span>
                                 ))}
                                 {ameaca.grupos.map((g) => (
                                     <span
                                         key={`g-${g}`}
-                                        className={`${badgeClass} ${estiloBadgeTipo("default")}`}
+                                        className={`${BADGE_CLASS} ${estiloBadgeTipo("default")}`}
                                     >
                                         {g}
                                     </span>
@@ -138,7 +197,7 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                                         <span
                                             key={`s-${el}`}
                                             title="Elemento secundário"
-                                            className={`${badgeSmall} ${corElemento(el)}`}
+                                            className={`${BADGE_SMALL} ${corElemento(el)}`}
                                         >
                                             {el}
                                         </span>
@@ -153,8 +212,8 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                                 pagina={ameaca.fontePagina}
                                 onOpenReader={() =>
                                     abrirLeitor(
-                                        fonteConfig?.id ?? ameaca.fonteLivro,
-                                        paginaParaLeitor
+                                        fonte_config?.id ?? ameaca.fonteLivro,
+                                        pagina_para_leitor
                                     )
                                 }
                             />
@@ -163,22 +222,20 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                 </div>
             )}
 
-            {/* Corpo rolável */}
-            <div
-                className={
-                    hideChrome
-                        ? "space-y-4"
-                        : "flex-1 mb-2 overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-slate-900/60 scrollbar-track-slate-500/10"
-                }
-            >
-                {/* Apresentação / Lore com ExpandableText */}
+            <AutoLinkProvider excludeId={ameaca.id} origemNome={ameaca.nome}>
+                <div
+                    className={
+                        hideChrome
+                            ? "space-y-4"
+                            : "flex-1 min-h-0 mb-2 overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-slate-900/60 scrollbar-track-slate-500/10"
+                    }
+                >
                 {ameaca.apresentacao && (
                     <div className="border-l-3 border-gray-800 pl-3.5 py-2 bg-black/5">
                         <ExpandableText text={ameaca.apresentacao} limit={240} />
                     </div>
                 )}
 
-                {/* Atributos em destaque */}
                 <div className="grid grid-cols-5 gap-2 text-center">
                     {(
                         [
@@ -200,16 +257,17 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                     ))}
                 </div>
 
-                {/* Estatísticas principais em barras estilo ficha */}
                 <div className="space-y-1.5">
                     <LinhaFicha rotulo="Sentidos">
-                        <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                             <span>
-                                <strong>Percepção</strong> {ameaca.sentidos.percepcao}
+                                <strong>Percepção</strong>{" "}
+                                {renderValorRolavel(ameaca.sentidos.percepcao, "Percepção")}
                             </span>
                             <span className="text-gray-400">•</span>
                             <span>
-                                <strong>Iniciativa</strong> {ameaca.sentidos.iniciativa}
+                                <strong>Iniciativa</strong>{" "}
+                                {renderValorRolavel(ameaca.sentidos.iniciativa, "Iniciativa")}
                             </span>
                             {ameaca.sentidos.extras.length > 0 && (
                                 <>
@@ -223,19 +281,22 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                     </LinhaFicha>
 
                     <LinhaFicha rotulo="Defesa">
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                             <strong className="text-base font-special">{ameaca.defesa.valor}</strong>
                             <span className="text-gray-400">|</span>
                             <span>
-                                <strong>Fortitude</strong> {ameaca.defesa.fortitude}
+                                <strong>Fortitude</strong>{" "}
+                                {renderValorRolavel(ameaca.defesa.fortitude, "Fortitude")}
                             </span>
                             <span className="text-gray-400">•</span>
                             <span>
-                                <strong>Reflexos</strong> {ameaca.defesa.reflexos}
+                                <strong>Reflexos</strong>{" "}
+                                {renderValorRolavel(ameaca.defesa.reflexos, "Reflexos")}
                             </span>
                             <span className="text-gray-400">•</span>
                             <span>
-                                <strong>Vontade</strong> {ameaca.defesa.vontade}
+                                <strong>Vontade</strong>{" "}
+                                {renderValorRolavel(ameaca.defesa.vontade, "Vontade")}
                             </span>
                         </div>
                     </LinhaFicha>
@@ -245,7 +306,7 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                             <div className="flex flex-wrap items-baseline gap-x-2">
                                 <strong className="text-base font-special">{ameaca.pv} PV</strong>
                                 <span className="text-xs text-gray-600">
-                                    ({machucadoValor} machucado)
+                                    ({machucado_valor} machucado)
                                 </span>
                             </div>
 
@@ -284,10 +345,11 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
 
                     {ameaca.pericias.length > 0 && (
                         <LinhaFicha rotulo="Perícias">
-                            <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 {ameaca.pericias.map((p, idx) => (
-                                    <span key={`${p.nome}-${idx}`}>
-                                        <strong>{p.nome}</strong> {p.valor}
+                                    <span key={`${p.nome}-${idx}`} className="inline-flex items-center gap-1">
+                                        <strong>{p.nome}</strong>{" "}
+                                        {renderValorRolavel(p.valor, p.nome)}
                                         {idx < ameaca.pericias.length - 1 ? " •" : ""}
                                     </span>
                                 ))}
@@ -300,118 +362,10 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                     </LinhaFicha>
                 </div>
 
-                {/* Características */}
-                {caracteristicas.length > 0 && (
-                    <div className="space-y-2">
-                        <h3 className="font-special text-xs uppercase tracking-widest text-white bg-black px-3 py-1">
-                            Características
-                        </h3>
-                        <div className="space-y-2">
-                            {caracteristicas.map((bloco, i) => (
-                                <div
-                                    key={`carac-${i}`}
-                                    className="bg-white/60 border border-dashed border-gray-400 p-3 space-y-1.5"
-                                >
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        {bloco.acao && (
-                                            <span className="text-[11px] font-special uppercase bg-black text-white px-2 py-0.5">
-                                                {bloco.acao} ◆
-                                            </span>
-                                        )}
-                                        <span className="font-special font-bold text-sm uppercase text-black">
-                                            {bloco.titulo}
-                                        </span>
-                                        {bloco.tags.map((tag) => (
-                                            <span
-                                                key={tag}
-                                                className={`${badgeSmall} ${corTagBloco(tag)} text-[10px]`}
-                                            >
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                    <MarkdownRenderer content={bloco.descricao} isCompact />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                <SecaoBlocos titulo="Características" prefixoChave="carac" blocos={caracteristicas} />
+                <SecaoBlocos titulo="Ações" prefixoChave="acao" blocos={acoes} />
+                <SecaoBlocos titulo="Comportamento" prefixoChave="comp" blocos={comportamentos} />
 
-                {/* Ações */}
-                {acoes.length > 0 && (
-                    <div className="space-y-2">
-                        <h3 className="font-special text-xs uppercase tracking-widest text-white bg-black px-3 py-1">
-                            Ações
-                        </h3>
-                        <div className="space-y-2">
-                            {acoes.map((bloco, i) => (
-                                <div
-                                    key={`acao-${i}`}
-                                    className="bg-white/60 border border-dashed border-gray-400 p-3 space-y-1.5"
-                                >
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        {bloco.acao && (
-                                            <span className="text-[11px] font-special uppercase bg-black text-white px-2 py-0.5">
-                                                {bloco.acao} ◆
-                                            </span>
-                                        )}
-                                        <span className="font-special font-bold text-sm uppercase text-black">
-                                            {bloco.titulo}
-                                        </span>
-                                        {bloco.tags.map((tag) => (
-                                            <span
-                                                key={tag}
-                                                className={`${badgeSmall} ${corTagBloco(tag)} text-[11px]`}
-                                            >
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                    <MarkdownRenderer content={bloco.descricao} isCompact />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Comportamento */}
-                {comportamentos.length > 0 && (
-                    <div className="space-y-2">
-                        <h3 className="font-special text-xs uppercase tracking-widest text-white bg-black px-3 py-1">
-                            Comportamento
-                        </h3>
-                        <div className="space-y-2">
-                            {comportamentos.map((bloco, i) => (
-                                <div
-                                    key={`comp-${i}`}
-                                    className="bg-white/60 border border-dashed border-gray-400 p-3 space-y-1.5"
-                                >
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        {bloco.acao && (
-                                            <span className="text-[11px] font-special uppercase bg-black text-white px-2 py-0.5">
-                                                {bloco.acao} ◆
-                                            </span>
-                                        )}
-                                        <span className="font-special font-bold text-sm uppercase text-black">
-                                            {bloco.titulo}
-                                        </span>
-                                        {bloco.tags.map((tag) => (
-                                            <span
-                                                key={tag}
-                                                className={`${badgeSmall} ${corTagBloco(tag)} text-[10px]`}
-                                            >
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                    <MarkdownRenderer content={bloco.descricao} isCompact />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Enigma de Medo */}
                 {enigmas.length > 0 && (
                     <div className="space-y-2">
                         {enigmas.map((bloco, i) => (
@@ -435,7 +389,7 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                                             {bloco.tags.map((tag) => (
                                                 <span
                                                     key={tag}
-                                                    className={`${badgeSmall} ${corTagBloco(tag)} text-[10px]`}
+                                                    className={`${BADGE_SMALL} ${corTagBloco(tag)} text-[10px]`}
                                                 >
                                                     {tag}
                                                 </span>
@@ -449,7 +403,6 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                     </div>
                 )}
 
-                {/* Observações */}
                 {ameaca.observacoes && (
                     <div className="bg-black/5 border border-dashed border-gray-400 p-3 space-y-1">
                         <span className="font-special text-xs uppercase tracking-wider text-gray-700 block">
@@ -458,7 +411,20 @@ export default function ThreatSheet({ ameaca, hideChrome = false, isPreview = fa
                         <MarkdownRenderer content={ameaca.observacoes} isCompact />
                     </div>
                 )}
-            </div>
+
+                {!isPreview && (
+                    <ItemNoteBox
+                        categoria="ameacas"
+                        itemId={ameaca.id}
+                        editando={editando_nota}
+                        onIniciarEdicao={handleIniciarNota}
+                        onFecharEdicao={handleFecharNota}
+                    />
+                )}
+                </div>
+            </AutoLinkProvider>
         </div>
     );
-}
+});
+
+export default ThreatSheet;

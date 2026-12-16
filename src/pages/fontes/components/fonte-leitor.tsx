@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import PaperDiv from "@/components/ui/paper-div";
-import { FonteConfig } from "@/context/DataContext";
+import { FonteConfig } from "@/context/data-context";
 import {
     ArrowLeft,
     ExternalLink,
@@ -12,7 +12,7 @@ import {
     ZoomIn,
     ZoomOut,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 export default function FonteLeitor({
@@ -27,10 +27,30 @@ export default function FonteLeitor({
     onVoltar: () => void;
 }) {
     const [maximizado, setMaximizado] = useState(false);
-    const [zoom, setZoom] = useState(1);
+    const [zoom_estado, setZoomEstado] = useState<{ fonteId: string | undefined; valor: number }>({
+        fonteId: fonte?.id,
+        valor: 1,
+    });
 
-    const isVisual = fonte?.tipo === "visual";
-    const isFit = zoom === 1;
+    const is_visual = fonte?.tipo === "visual";
+    const zoom = maximizado && zoom_estado.fonteId === fonte?.id ? zoom_estado.valor : 1;
+    const is_fit = zoom === 1;
+
+    const setZoom = useCallback(
+        (valorOuFn: number | ((atual: number) => number)) => {
+            setZoomEstado((prev) => {
+                const atual = prev.fonteId === fonte?.id ? prev.valor : 1;
+                const proximo = typeof valorOuFn === "function" ? valorOuFn(atual) : valorOuFn;
+                return { fonteId: fonte?.id, valor: proximo };
+            });
+        },
+        [fonte?.id]
+    );
+
+    const fecharMaximizado = useCallback(() => {
+        setMaximizado(false);
+        setZoomEstado({ fonteId: fonte?.id, valor: 1 });
+    }, [fonte?.id]);
 
     // Fechar ao pressionar Escape quando maximizado e atalhos de zoom para imagens
     useEffect(() => {
@@ -38,8 +58,8 @@ export default function FonteLeitor({
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === "Escape") {
-                setMaximizado(false);
-            } else if (isVisual) {
+                fecharMaximizado();
+            } else if (is_visual) {
                 if (e.key === "+" || e.key === "=") {
                     setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)));
                 } else if (e.key === "-" || e.key === "_") {
@@ -52,26 +72,19 @@ export default function FonteLeitor({
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [maximizado, isVisual]);
+    }, [maximizado, is_visual, fecharMaximizado, setZoom]);
 
     // Bloquear scroll do body quando maximizado
     useEffect(() => {
         if (!maximizado) return;
 
-        const originalOverflow = document.body.style.overflow;
+        const original_overflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
 
         return () => {
-            document.body.style.overflow = originalOverflow;
+            document.body.style.overflow = original_overflow;
         };
     }, [maximizado]);
-
-    // Resetar zoom ao fechar ou trocar de fonte
-    useEffect(() => {
-        if (!maximizado) {
-            setZoom(1);
-        }
-    }, [maximizado, fonte?.id]);
 
     return (
         <>
@@ -132,7 +145,7 @@ export default function FonteLeitor({
                         )}
 
                         {mediaUrl &&
-                            (isVisual ? (
+                            (is_visual ? (
                                 <div
                                     className="absolute inset-0 overflow-auto flex justify-center custom-scrollbar p-4 cursor-pointer group"
                                     onClick={() => setMaximizado(true)}
@@ -172,7 +185,7 @@ export default function FonteLeitor({
                         <div className="flex items-center justify-between px-3 py-2 sm:py-2.5 mb-2 bg-[#1c201e] border border-zinc-700/80 shadow-md shrink-0">
                             <div className="flex items-center gap-3 truncate min-w-0">
                                 <Button
-                                    onClick={() => setMaximizado(false)}
+                                    onClick={fecharMaximizado}
                                     variant="default"
                                     size="sm"
                                     className="gap-1.5"
@@ -186,14 +199,14 @@ export default function FonteLeitor({
                                         {fonte?.label || fonte?.id}
                                     </span>
                                     <span className="text-[10px] font-daisy uppercase bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-1.5 py-0.5 shrink-0 hidden xs:inline-block">
-                                        {isVisual ? "Imagem" : "PDF"}
+                                        {is_visual ? "Imagem" : "PDF"}
                                     </span>
                                 </div>
                             </div>
 
                             {/* Controles à direita */}
                             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                                {isVisual && (
+                                {is_visual && (
                                     <div className="flex items-center gap-1 bg-black/50 border border-zinc-700 px-1 py-0.5">
                                         <Button
                                             onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
@@ -226,7 +239,7 @@ export default function FonteLeitor({
                                             variant="ghost"
                                             size="icon-xs"
                                             className="text-zinc-300 hover:text-white"
-                                            title={isFit ? "Ampliar (200%)" : "Ajustar à tela (100%)"}
+                                            title={is_fit ? "Ampliar (200%)" : "Ajustar à tela (100%)"}
                                         >
                                             <RotateCcw className="size-3" />
                                         </Button>
@@ -253,7 +266,7 @@ export default function FonteLeitor({
                                 )}
 
                                 <Button
-                                    onClick={() => setMaximizado(false)}
+                                    onClick={fecharMaximizado}
                                     size="sm"
                                     variant="outline"
                                     className="border-zinc-700 text-zinc-200 hover:bg-zinc-800 px-2 sm:px-2.5"
@@ -274,22 +287,22 @@ export default function FonteLeitor({
                             )}
 
                             {mediaUrl &&
-                                (isVisual ? (
+                                (is_visual ? (
                                     <div className="w-full h-full overflow-auto flex p-4 custom-scrollbar select-none">
                                         <div className="m-auto flex items-center justify-center">
                                             <img
                                                 src={mediaUrl}
                                                 alt={fonte?.id}
                                                 style={
-                                                    isFit
+                                                    is_fit
                                                         ? { maxWidth: "100%", maxHeight: "100%" }
                                                         : { width: `${zoom * 100}%`, maxWidth: "none", maxHeight: "none" }
                                                 }
                                                 className={`object-contain shadow-2xl transition-all duration-150 ${
-                                                    isFit ? "cursor-zoom-in" : "cursor-zoom-out"
+                                                    is_fit ? "cursor-zoom-in" : "cursor-zoom-out"
                                                 }`}
                                                 onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
-                                                title={isFit ? "Clique para ampliar (200%)" : "Clique para ajustar à tela"}
+                                                title={is_fit ? "Clique para ampliar (200%)" : "Clique para ajustar à tela"}
                                             />
                                         </div>
                                     </div>

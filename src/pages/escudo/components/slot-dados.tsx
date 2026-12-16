@@ -1,5 +1,5 @@
 import { Dices, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -330,11 +330,8 @@ export default function SlotDados({
     const modificador_atual = estado_atual.modificador ?? 0;
     const pegar_melhor_d20 = estado_atual.pegarMelhorD20 ?? true;
 
-    const [mod_texto, setModTexto] = useState(String(modificador_atual));
-
-    useEffect(() => {
-        setModTexto(String(modificador_atual));
-    }, [modificador_atual]);
+    const [mod_estado, setModEstado] = useState({ base: modificador_atual, texto: String(modificador_atual) });
+    const mod_texto = mod_estado.base === modificador_atual ? mod_estado.texto : String(modificador_atual);
 
     const atualizarModificador = (novo_mod: number) => {
         onChange({ ...estado_atual, modificador: novo_mod });
@@ -342,24 +339,27 @@ export default function SlotDados({
 
     const alterarModTexto = (texto_digitado: string) => {
         const valor_ajustado = tratarSubstituicaoZero(texto_digitado, mod_texto);
-        setModTexto(valor_ajustado);
         if (valor_ajustado === "" || valor_ajustado === "-" || valor_ajustado === "+") {
+            setModEstado({ base: 0, texto: valor_ajustado });
             atualizarModificador(0);
         } else {
             const numero = parseInt(valor_ajustado, 10);
             if (!isNaN(numero)) {
+                setModEstado({ base: numero, texto: valor_ajustado });
                 atualizarModificador(numero);
+            } else {
+                setModEstado({ base: modificador_atual, texto: valor_ajustado });
             }
         }
     };
 
     const salvarModificador = () => {
         if (mod_texto === "" || mod_texto === "-" || mod_texto === "+") {
-            setModTexto("0");
+            setModEstado({ base: 0, texto: "0" });
             atualizarModificador(0);
         } else {
             const numero = parseInt(mod_texto, 10) || 0;
-            setModTexto(String(numero));
+            setModEstado({ base: numero, texto: String(numero) });
             atualizarModificador(numero);
         }
     };

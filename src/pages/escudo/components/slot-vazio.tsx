@@ -1,16 +1,8 @@
 import type { DragEvent } from "react";
-import {
-    ArrowDown,
-    ArrowLeft,
-    ArrowRight,
-    ArrowUp,
-    FilePlus2,
-    GripVertical,
-    TableCellsSplit,
-} from "lucide-react";
+import { FilePlus2, GripVertical, TableCellsSplit } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { OpcaoMesclagem, TipoEspecial } from "@/hooks/use-escudo";
-import { ESPECIAIS } from "./slot-tipos";
+import type { DirecaoMesclagem, OpcaoMesclagem, TipoEspecial } from "@/hooks/use-escudo";
+import { ESPECIAIS, ICONE_DIRECAO_MESCLAGEM } from "./slot-tipos";
 
 interface SlotVazioProps {
     colSpan: number;
@@ -18,7 +10,7 @@ interface SlotVazioProps {
     opcoesMesclagem: OpcaoMesclagem[];
     onAdicionarRegistro: () => void;
     onAdicionarEspecial: (tipo: TipoEspecial) => void;
-    onMesclar: (direcao: "baixo" | "cima" | "direita" | "esquerda") => void;
+    onMesclar: (direcao: DirecaoMesclagem) => void;
     onSeparar: () => void;
     onDragStart: (e: DragEvent) => void;
     onDragEnd?: () => void;
@@ -54,7 +46,7 @@ export default function SlotVazio({
             <div className="w-full max-w-72 space-y-2.5">
                 <Button className="w-full" onClick={onAdicionarRegistro}>
                     <FilePlus2 />
-                    Selecionar Registro
+                    Registro
                 </Button>
 
                 <div className="grid grid-cols-2 gap-1.5">
@@ -85,21 +77,21 @@ export default function SlotVazio({
                             </Button>
                         )}
 
-                        {opcoesMesclagem.map((op) => (
-                            <Button
-                                key={op.direcao}
-                                variant="outline"
-                                size="sm"
-                                className="w-full"
-                                onClick={() => onMesclar(op.direcao)}
-                            >
-                                {op.direcao === "baixo" && <ArrowDown className="size-3 shrink-0" />}
-                                {op.direcao === "direita" && <ArrowRight className="size-3 shrink-0" />}
-                                {op.direcao === "cima" && <ArrowUp className="size-3 shrink-0" />}
-                                {op.direcao === "esquerda" && <ArrowLeft className="size-3 shrink-0" />}
-                                {op.rotulo}
-                            </Button>
-                        ))}
+                        {opcoesMesclagem.map((op) => {
+                            const Icone = ICONE_DIRECAO_MESCLAGEM[op.direcao];
+                            return (
+                                <Button
+                                    key={op.direcao}
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() => onMesclar(op.direcao)}
+                                >
+                                    <Icone className="size-3 shrink-0" />
+                                    {op.rotulo}
+                                </Button>
+                            );
+                        })}
                     </div>
                 )}
             </div>

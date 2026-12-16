@@ -1,91 +1,150 @@
-import { estiloBadgeTipo, corElemento } from "@/utils/badgeUtils";
+import { BADGE_CLASS, bordaElemento, estiloBadgeTipo, corElemento } from "@/utils/badge-utils";
+import { capitalizeFirst, parsePaginaParaLeitor, type Categoria } from "@/lib/categorias";
 import ExpandableText, { ExpandableTextToggle } from "./expandable-text";
 import MarkdownRenderer from "./markdown-renderer";
-import { ChevronDown, ChevronRight, Pencil } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { memo, useCallback, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import Source from "./source";
-import SaveButton from "../../pages/favoritos/components/save-button";
-import { useUI } from "@/context/UiContext";
+import ItemActionsBar from "./item-actions-bar";
+import { ItemNoteBox } from "./item-note";
+import RollChip from "./roll-chip";
+import { AutoLinkProvider } from "@/context/auto-link-context";
+import { useUI } from "@/context/ui-context";
+import { ehExpressaoDadoValida } from "@/lib/dice";
 import PaperDiv from "./paper-div";
-import { Categoria, useData } from "@/context/DataContext";
+import { useData } from "@/context/data-context";
+import { useReferencePopover } from "@/stores/use-reference-popover";
+import type { Ameaca, Equipamento, Origem, Poder, Regra, Ritual, Trilha } from "@/lib/schemas";
 
-const capitalizeFirst = (str: string | number | null | undefined) => {
-    if (!str) return "";
-    const s = String(str);
-    return s.charAt(0).toUpperCase() + s.slice(1);
-};
+const REGEX_ESCAPAR = /[.*+?^${}()|[\]\\]/g;
 
-const formatarDescricao = (nome: string, descricao: string) => {
+function formatarDescricao(nome: string, descricao: string): string {
     if (!descricao) return "";
-    const nomeEscapado = nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`^${nomeEscapado}[\\.\\-\\:\\s]*`, 'i');
-    const textoLimpo = descricao.replace(regex, '').trim();
-    if (!textoLimpo) return "";
-    return textoLimpo.charAt(0).toUpperCase() + textoLimpo.slice(1);
-};
+    const nome_escapado = nome.replace(REGEX_ESCAPAR, "\\$&");
+    const regex = new RegExp(`^${nome_escapado}[\\.\\-\\:\\s]*`, "i");
+    const texto_limpo = descricao.replace(regex, "").trim();
+    return capitalizeFirst(texto_limpo);
+}
 
-export const badgeClass = "text-sm uppercase font-daisy px-2 py-1 border whitespace-nowrap flex items-center justify-center";
-
-const LinhaStatus = ({ label, valor }: { label: string; valor: string | number | null | undefined }) => {
+const LinhaStatus = ({
+    label,
+    valor,
+    rolavelOrigem,
+}: {
+    label: string;
+    valor: string | number | null | undefined;
+    rolavelOrigem?: string;
+}) => {
+    const { preferencias } = useUI();
     if (valor === null || valor === undefined || valor === "") return null;
+    const texto = String(valor);
+    const pode_rolar = Boolean(
+        rolavelOrigem && preferencias.clickToRoll && ehExpressaoDadoValida(texto)
+    );
     return (
         <div className="flex flex-wrap justify-between items-baseline border-b border-dashed border-gray-400/80 py-1 gap-x-2 gap-y-0.5">
             <span className="font-special text-xs text-gray-600 uppercase tracking-wide shrink-0">{label}:</span>
-            <span className="font-bold text-gray-900 text-sm text-right wrap-break-word">{capitalizeFirst(valor)}</span>
+            {pode_rolar ? (
+                <RollChip
+                    formula={texto}
+                    label={label}
+                    origem={rolavelOrigem}
+                    className="font-bold text-gray-900 text-sm text-right"
+                />
+            ) : (
+                <span className="font-bold text-gray-900 text-sm text-right wrap-break-word">{capitalizeFirst(texto)}</span>
+            )}
         </div>
     );
 };
 
-function AprimoramentoDropdown({ aprimoramento }: { aprimoramento: { nome: string; custo: string; descricao: string } }) {
-    const [isOpen, setIsOpen] = useState(false);
-    if (!aprimoramento) return null;
+function SecaoExpansivel({
+    etiqueta,
+    tituloDireita,
+    conteudo,
+    preservarQuebras = false,
+    forceExpand = false,
+}: {
+    etiqueta: ReactNode;
+    tituloDireita?: string;
+    conteudo: string;
+    preservarQuebras?: boolean;
+    forceExpand?: boolean;
+}) {
+    const [is_open, setIsOpen] = useState(false);
+    const aberto = forceExpand || is_open;
+
     return (
         <div className="mb-2 last:mb-0 transition-all">
-            <button onClick={() => setIsOpen(!isOpen)} className="cursor-pointer w-full flex items-center justify-between hover:bg-gray-200/50 text-left">
+            <button
+                type="button"
+                aria-expanded={aberto}
+                onClick={() => setIsOpen((atual) => !atual)}
+                className="cursor-pointer w-full flex items-center justify-between hover:bg-gray-200/50 text-left"
+            >
                 <div className="flex items-center gap-2 h-7 bg-black w-fit shrink-0">
                     <span className="font-special text-sm tracking-wider uppercase text-white px-3 shrink-0">
-                        {aprimoramento.nome} <span className="font-sans font-bold opacity-80 tracking-normal ml-0.5">({aprimoramento.custo})</span>
+                        {etiqueta}
                     </span>
                 </div>
-                <div className="w-full flex justify-end bg-gray-200 h-7 border border-l-0 border-dashed border-gray-400 items-center">
-                    <ChevronDown className={`size-4 mr-3 text-black transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                <div className={`w-full flex ${tituloDireita ? "justify-between px-3" : "justify-end"} bg-gray-200 h-7 border border-l-0 border-dashed border-gray-400 items-center`}>
+                    {tituloDireita && (
+                        <span className="font-semibold font-blur text-base text-gray-900 leading-tight">{tituloDireita}</span>
+                    )}
+                    <ChevronDown className={`size-4 ${tituloDireita ? "ml-2" : "mr-3"} text-black transition-transform duration-200 print:hidden ${aberto ? "rotate-180" : ""}`} />
                 </div>
             </button>
-            {isOpen && (
-                <div className="p-3 border border-t-0 border-dashed border-gray-400 bg-gray-200 text-sm text-justify text-gray-800 leading-relaxed">
-                    <MarkdownRenderer content={capitalizeFirst(aprimoramento.descricao)} isCompact />
-                </div>
-            )}
+            <div className={`p-3 border border-t-0 border-dashed border-gray-400 bg-gray-200 text-sm text-justify text-gray-800 leading-relaxed ${preservarQuebras ? "whitespace-pre-wrap" : ""} ${aberto ? "" : "hidden print:block"}`}>
+                <MarkdownRenderer content={conteudo} isCompact />
+            </div>
         </div>
     );
 }
 
-function NexDropdown({ label, text }: { label: string; text?: string | null }) {
-    const [isOpen, setIsOpen] = useState(false);
-    if (!text) return null;
-    const indexPonto = text.indexOf(".");
-    const titulo = indexPonto !== -1 ? text.substring(0, indexPonto) : "Habilidade";
-    const descricao = indexPonto !== -1 ? text.substring(indexPonto + 1).trim() : text;
+function AprimoramentoDropdown({
+    aprimoramento,
+    forceExpand = false,
+}: {
+    aprimoramento: { nome: string; custo: string; descricao: string };
+    forceExpand?: boolean;
+}) {
+    if (!aprimoramento) return null;
     return (
-        <div className="mb-2 last:mb-0 transition-all">
-            <button onClick={() => setIsOpen(!isOpen)} className="cursor-pointer w-full flex items-center justify-between hover:bg-gray-200/50 text-left">
-                <div className="flex items-center gap-2 h-7 bg-black w-fit shrink-0">
-                    <span className="font-special text-sm tracking-wider uppercase text-white px-3 shrink-0">
-                        {label}
-                    </span>
-                </div>
-                <div className="w-full flex justify-between px-3 bg-gray-200 h-7 border border-l-0 border-dashed border-gray-400 items-center">
-                    <span className="font-semibold font-blur text-base text-gray-900 leading-tight">{titulo}</span>
-                    <ChevronDown className={`size-4 ml-2 text-black transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
-                </div>
-            </button>
-            {isOpen && (
-                <div className="p-3 border border-t-0 border-dashed border-gray-400 bg-gray-200 text-sm whitespace-pre-wrap text-justify text-gray-800 leading-relaxed ">
-                    <MarkdownRenderer content={descricao} isCompact />
-                </div>
-            )}
-        </div>
+        <SecaoExpansivel
+            etiqueta={
+                <>
+                    {aprimoramento.nome}{" "}
+                    <span className="font-sans font-bold opacity-80 tracking-normal ml-0.5">({aprimoramento.custo})</span>
+                </>
+            }
+            conteudo={capitalizeFirst(aprimoramento.descricao)}
+            forceExpand={forceExpand}
+        />
+    );
+}
+
+function NexDropdown({
+    label,
+    text,
+    forceExpand = false,
+}: {
+    label: string;
+    text?: string | null;
+    forceExpand?: boolean;
+}) {
+    if (!text) return null;
+    const index_ponto = text.indexOf(".");
+    const titulo = index_ponto !== -1 ? text.substring(0, index_ponto) : "Habilidade";
+    const descricao = index_ponto !== -1 ? text.substring(index_ponto + 1).trim() : text;
+    return (
+        <SecaoExpansivel
+            etiqueta={label}
+            tituloDireita={titulo}
+            conteudo={descricao}
+            preservarQuebras
+            forceExpand={forceExpand}
+        />
     );
 }
 
@@ -96,7 +155,7 @@ function RegraExpandivel({ content, expandAll = false }: { content: string; expa
     }
     return (
         <div className="relative">
-            <div className={`transition-all duration-300 ${expandido ? "max-h-none" : "max-h-40 overflow-hidden"}`}>
+            <div className={`transition-all duration-300 ${expandido ? "max-h-none" : "max-h-40 overflow-hidden print:max-h-none print:overflow-visible"}`}>
                 <MarkdownRenderer content={content} isCompact={true} />
             </div>
             <ExpandableTextToggle
@@ -107,37 +166,36 @@ function RegraExpandivel({ content, expandAll = false }: { content: string; expa
     );
 }
 
-function AmeacaCardBody({ item }: { item: any }) {
+function AmeacaCardBody({ item }: { item: Ameaca }) {
     const navigate = useNavigate();
-    const machucadoValor = item.machucado ?? Math.floor((item.pv ?? 0) / 2);
+    const machucado_valor = item.machucado ?? Math.floor((item.pv ?? 0) / 2);
     const caracteristicas = (item.blocos ?? []).filter(
-        (b: any) => b.secao === "caracteristicas" || b.secao === "tracos"
+        (b) => b.secao === "caracteristicas" || b.secao === "tracos"
     );
-    const acoes = (item.blocos ?? []).filter((b: any) => b.secao === "acoes");
-    const temEnigma = (item.blocos ?? []).some((b: any) => b.secao === "enigma");
+    const acoes = (item.blocos ?? []).filter((b) => b.secao === "acoes");
+    const tem_enigma = (item.blocos ?? []).some((b) => b.secao === "enigma");
 
     return (
         <div className="space-y-3">
-            {/* Cabeçalho de badges do card */}
             <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <span className="bg-gray-900 text-white font-special text-sm uppercase px-2.5 py-0.5 font-bold">
                         VD {item.vd}
                     </span>
-                    <span className={`${badgeClass} ${estiloBadgeTipo("default")} text-xs py-0.5`}>
+                    <span className={`${BADGE_CLASS} ${estiloBadgeTipo("default")} text-xs py-0.5`}>
                         {item.tipo} • {item.tamanho}
                     </span>
                     {(item.elementos ?? []).map((e: string) => (
-                        <span key={`p-${e}`} className={`${badgeClass} ${corElemento(e)} text-xs py-0.5`}>
+                        <span key={`p-${e}`} className={`${BADGE_CLASS} ${corElemento(e)} text-xs py-0.5`}>
                             {e}
                         </span>
                     ))}
                     {(item.grupos ?? []).map((g: string) => (
-                        <span key={`g-${g}`} className={`${badgeClass} ${estiloBadgeTipo("default")} text-xs py-0.5`}>
+                        <span key={`g-${g}`} className={`${BADGE_CLASS} ${estiloBadgeTipo("default")} text-xs py-0.5`}>
                             {g}
                         </span>
                     ))}
-                    {temEnigma && (
+                    {tem_enigma && (
                         <span className="text-[11px] font-special uppercase px-2 py-0.5 border border-dashed border-gray-900 bg-gray-900/10 text-gray-900 font-bold">
                             ◆ Enigma
                         </span>
@@ -149,7 +207,7 @@ function AmeacaCardBody({ item }: { item: any }) {
                             <span
                                 key={`s-${e}`}
                                 title="Elemento secundário"
-                                className={`${badgeClass} ${corElemento(e)} text-[10px] px-1.5 py-0`}
+                                className={`${BADGE_CLASS} ${corElemento(e)} text-[10px] px-1.5 py-0`}
                             >
                                 {e}
                             </span>
@@ -158,7 +216,6 @@ function AmeacaCardBody({ item }: { item: any }) {
                 )}
             </div>
 
-            {/* Atributos compactos */}
             {item.atributos && (
                 <div className="grid grid-cols-5 gap-1.5 text-center">
                     {(
@@ -182,10 +239,9 @@ function AmeacaCardBody({ item }: { item: any }) {
                 </div>
             )}
 
-            {/* Painel de status resumido */}
             <div className="bg-gray-100/90 border border-gray-400/50 p-3 space-y-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
-                    <LinhaStatus label="PV" valor={`${item.pv} (Mach. ${machucadoValor})`} />
+                    <LinhaStatus label="PV" valor={`${item.pv} (Mach. ${machucado_valor})`} />
                     <LinhaStatus label="Defesa" valor={item.defesa?.valor} />
                     <LinhaStatus
                         label="Resistências"
@@ -213,7 +269,6 @@ function AmeacaCardBody({ item }: { item: any }) {
                 )}
             </div>
 
-            {/* Lista rápida de Características e Ações */}
             {(caracteristicas.length > 0 || acoes.length > 0) && (
                 <div className="bg-gray-200/60 border border-dashed border-gray-400 px-3 py-2 space-y-1.5 text-xs">
                     {caracteristicas.length > 0 && (
@@ -222,7 +277,7 @@ function AmeacaCardBody({ item }: { item: any }) {
                                 Características:
                             </span>
                             <span className="text-gray-900 font-medium">
-                                {caracteristicas.map((c: any) => c.titulo).join(" • ")}
+                                {caracteristicas.map((c) => c.titulo).join(" • ")}
                             </span>
                         </div>
                     )}
@@ -233,7 +288,7 @@ function AmeacaCardBody({ item }: { item: any }) {
                             </span>
                             <span className="text-gray-900 font-medium">
                                 {acoes
-                                    .map((a: any) => (a.acao ? `${a.acao} ◆ ${a.titulo}` : a.titulo))
+                                    .map((a) => (a.acao ? `${a.acao} ◆ ${a.titulo}` : a.titulo))
                                     .join(" • ")}
                             </span>
                         </div>
@@ -241,10 +296,13 @@ function AmeacaCardBody({ item }: { item: any }) {
                 </div>
             )}
 
-            <div className="pt-1">
+            <div className="pt-1 print:hidden">
                 <button
                     type="button"
-                    onClick={() => navigate(`/ameacas?id=${encodeURIComponent(item.id)}`)}
+                    onClick={() => {
+                        useReferencePopover.getState().fechar();
+                        navigate(`/ameacas?id=${encodeURIComponent(item.id)}`);
+                    }}
                     className="inline-flex cursor-pointer items-center bg-black/5 gap-0.5 px-1.5 py-0.5 font-special text-[11px] text-black/80 transition-colors hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-800"
                 >
                     Ler completo
@@ -255,40 +313,52 @@ function AmeacaCardBody({ item }: { item: any }) {
     );
 }
 
-export default function ItemCard({
+type CardItem = Record<string, unknown>;
+
+const ItemCard = memo(function ItemCard({
     item,
     categoria,
     showCategory,
     expandAll = false,
     withoutPaper = false,
     isPreview = false,
+    hideEscudoPin = false,
 }: {
-    item: any;
+    item: CardItem;
     categoria: Categoria;
     showCategory?: boolean;
     expandAll?: boolean;
     withoutPaper?: boolean;
     isPreview?: boolean;
+    hideEscudoPin?: boolean;
 }) {
     const { abrirLeitor, abrirEditar } = useUI();
-    const { fontes } = useData();
+    const { fontesIndex: fontes_index } = useData();
+    const [editando_nota, setEditandoNota] = useState(false);
 
-    const fonteConfig =
-        fontes[item.fonteLivro] ??
-        Object.values(fontes).find(f => f.label === item.fonteLivro || f.id === item.fonteLivro);
+    const id = String(item.id ?? "");
+    const nome = String(item.nome ?? "Sem nome");
+    const fonte_livro = String(item.fonteLivro ?? item.fonte ?? "");
+    const fonte_config = fontes_index.get(fonte_livro);
 
-    const paginaBruta = item.fontePagina ?? item.pag;
-    const paginaParaLeitor =
-        paginaBruta === '~' || paginaBruta === undefined || paginaBruta === null || Number.isNaN(Number(paginaBruta))
-            ? '~'
-            : parseInt(String(paginaBruta), 10);
+    const pagina_bruta = (item.fontePagina ?? item.pag) as string | number | undefined | null;
+    const pagina_para_leitor = parsePaginaParaLeitor(pagina_bruta);
 
-    const cardContent = (
-        <div className="flex flex-col min-h-full w-full">
-            <div className="grow">
+    const handleToggleNota = useCallback(() => setEditandoNota((atual) => !atual), []);
+    const handleIniciarNota = useCallback(() => setEditandoNota(true), []);
+    const handleFecharNota = useCallback(() => setEditandoNota(false), []);
+    const handleEditar = useCallback(() => abrirEditar(categoria, item), [abrirEditar, categoria, item]);
+    const handleAbrirLeitor = useCallback(
+        () => abrirLeitor(fonte_config?.id ?? fonte_livro, pagina_para_leitor),
+        [abrirLeitor, fonte_config?.id, fonte_livro, pagina_para_leitor]
+    );
+
+    const card_content = (
+        <div className="flex flex-col min-h-full w-full min-w-0">
+            <div className="grow min-w-0">
                 <div className="flex justify-between items-start mb-4 gap-2">
                     <h3 className="text-2xl font-special underline wrap-break-word text-gray-950 dark:text-zinc-100">
-                        {item.nome || "Sem nome"}
+                        {nome}
                     </h3>
                     {showCategory && (
                         <span className="text-xs uppercase font-daisy bg-black text-white px-2 py-1 shrink-0">
@@ -297,27 +367,38 @@ export default function ItemCard({
                     )}
                 </div>
 
-                {RenderCardBody(item, categoria, expandAll)}
+                <AutoLinkProvider excludeId={id} origemNome={nome}>
+                    <CardBody item={item} categoria={categoria} expandAll={expandAll} />
+                </AutoLinkProvider>
+
+                {!isPreview && (
+                    <ItemNoteBox
+                        categoria={categoria}
+                        itemId={id}
+                        editando={editando_nota}
+                        onIniciarEdicao={handleIniciarNota}
+                        onFecharEdicao={handleFecharNota}
+                    />
+                )}
             </div>
 
             <div className="flex items-center justify-between pt-3 mt-4 border-t border-dashed border-gray-400 dark:border-zinc-700 shrink-0">
                 <Source
-                    fonte={item.fonteLivro || item.fonte}
-                    pagina={item.fontePagina || item.pag}
-                    onOpenReader={() =>
-                        abrirLeitor(fonteConfig?.id ?? item.fonteLivro, paginaParaLeitor)
-                    }
+                    fonte={fonte_livro}
+                    pagina={pagina_bruta ?? ""}
+                    onOpenReader={handleAbrirLeitor}
                 />
                 {!isPreview && (
-                    <div className="flex flex-row gap-2">
-                        <button
-                            onClick={() => abrirEditar(categoria, item)}
-                            className="flex items-center justify-center p-1.5 transition-colors hover:bg-gray-200 dark:hover:bg-zinc-800 cursor-pointer rounded"
-                            title="Editar"
-                        >
-                            <Pencil className="size-5 transition-all text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100" />
-                        </button>
-                        <SaveButton itemId={item.id} categoria={categoria} />
+                    <div className="print:hidden">
+                        <ItemActionsBar
+                            categoria={categoria}
+                            itemId={id}
+                            nome={nome}
+                            item={item}
+                            onToggleNota={handleToggleNota}
+                            onEditar={handleEditar}
+                            hideEscudoPin={hideEscudoPin}
+                        />
                     </div>
                 )}
             </div>
@@ -325,30 +406,37 @@ export default function ItemCard({
     );
 
     if (withoutPaper) {
-        return (
-            <div key={item.id} className="relative w-full">
-                {cardContent}
-            </div>
-        );
+        return <div className="relative w-full">{card_content}</div>;
     }
 
     return (
-        <div key={item.id} className="relative group flex h-full">
+        <div className="relative group flex h-full">
             <PaperDiv className="flex flex-col h-full w-full">
-                {cardContent}
+                {card_content}
             </PaperDiv>
         </div>
     );
-}
+});
 
-export const RenderCardBody = (item: any, categoria: string, expandAll: boolean = false) => {
+export default ItemCard;
+
+export function CardBody({
+    item: raw_item,
+    categoria,
+    expandAll = false,
+}: {
+    item: CardItem;
+    categoria: string;
+    expandAll?: boolean;
+}) {
     switch (categoria) {
-        case "poderes":
+        case "poderes": {
+            const item = raw_item as unknown as Poder;
             return (
                 <>
                     <div className="flex flex-row flex-wrap gap-2 mb-4">
-                        <span className={`${badgeClass} ${estiloBadgeTipo(item.tipo)}`}>{item.tipo}</span>
-                        {item.elemento && <span className={`${badgeClass} ${corElemento(item.elemento)}`}>{item.elemento}</span>}
+                        <span className={`${BADGE_CLASS} ${estiloBadgeTipo(item.tipo)}`}>{item.tipo}</span>
+                        {item.elemento && <span className={`${BADGE_CLASS} ${corElemento(item.elemento)}`}>{item.elemento}</span>}
                     </div>
                     <div className="mb-4 text-sm text-gray-800 leading-relaxed">
                         <ExpandableText text={item.descricao} limit={item.afinidade ? 180 : item.preRequisitos ? 240 : 320} forceExpand={expandAll} />
@@ -366,7 +454,7 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                     )}
 
                     {item.afinidade && (
-                        <div className={`mb-3 px-3 py-2 border-l-4 ${corElemento(item.elemento).replace('bg-', 'border-').split(' ')[1]} bg-gray-300/30`}>
+                        <div className={`mb-3 px-3 py-2 border-l-4 ${bordaElemento(item.elemento)} bg-gray-300/30`}>
                             <span className="font-special text-base tracking-wider block uppercase text-gray-900 mb-1">Afinidade:</span>
                             <div className="text-sm text-gray-800 leading-relaxed">
                                 <ExpandableText text={item.afinidade} limit={160} forceExpand={expandAll} />
@@ -375,9 +463,11 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                     )}
                 </>
             );
+        }
 
-        case "rituais":
-            const statusRituais = [
+        case "rituais": {
+            const item = raw_item as unknown as Ritual;
+            const status_rituais = [
                 { label: "Execução", valor: item.execucao }, { label: "Alcance", valor: item.alcance },
                 { label: "Alvo", valor: item.alvo }, { label: "Área", valor: item.area },
                 { label: "Duração", valor: item.duracao }, { label: "Resistência", valor: item.resistencia }
@@ -386,13 +476,13 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                 <>
                     <div className="flex flex-wrap gap-2 mb-4">
                         {item.elemento.map((e: string) => (
-                            <span key={e} className={`${badgeClass} ${corElemento(e)}`}>{e} {item.circulo}</span>
+                            <span key={e} className={`${BADGE_CLASS} ${corElemento(e)}`}>{e} {item.circulo}</span>
                         ))}
                     </div>
 
-                    {statusRituais.length > 0 && (
-                        <div className={`mb-4 bg-gray-100/90 border border-gray-400/50 p-3 grid gap-x-6 gap-y-1.5 ${statusRituais.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                            {statusRituais.map((status, index) => <LinhaStatus key={index} label={status.label} valor={status.valor} />)}
+                    {status_rituais.length > 0 && (
+                        <div className={`mb-4 bg-gray-100/90 border border-gray-400/50 p-3 grid gap-x-6 gap-y-1.5 ${status_rituais.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                            {status_rituais.map((status, index) => <LinhaStatus key={index} label={status.label} valor={status.valor} />)}
                         </div>
                     )}
 
@@ -402,13 +492,17 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
 
                     {item.aprimoramentos && item.aprimoramentos.length > 0 && (
                         <div className="mt-2">
-                            {item.aprimoramentos.map((ap: any, index: number) => <AprimoramentoDropdown key={index} aprimoramento={ap} />)}
+                            {item.aprimoramentos.map((ap, index) => (
+                                <AprimoramentoDropdown key={index} aprimoramento={ap} forceExpand={expandAll} />
+                            ))}
                         </div>
                     )}
                 </>
             );
+        }
 
-        case "origens":
+        case "origens": {
+            const item = raw_item as unknown as Origem;
             return (
                 <>
                     <div className="text-sm text-gray-800 leading-relaxed mb-4">
@@ -432,12 +526,14 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                     </div>
                 </>
             );
+        }
 
-        case "trilhas":
+        case "trilhas": {
+            const item = raw_item as unknown as Trilha;
             return (
                 <>
                     <div className="flex flex-wrap gap-2 mb-4">
-                        <span className={`${badgeClass} ${estiloBadgeTipo(item.tipo)}`}>{item.tipo}</span>
+                        <span className={`${BADGE_CLASS} ${estiloBadgeTipo(item.tipo)}`}>{item.tipo}</span>
                     </div>
 
                     <div className="mb-4 text-sm text-gray-800 leading-relaxed">
@@ -451,21 +547,26 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                     )}
 
                     <div className="mt-2">
-                        <NexDropdown label={item.tipo === "Sobrevivente" ? "Estágio 2" : "NEX 10%"} text={item.nex10} />
-                        <NexDropdown label={item.tipo === "Sobrevivente" ? "Estágio 4" : "NEX 40%"} text={item.nex40} />
+                        <NexDropdown label={item.tipo === "Sobrevivente" ? "Estágio 2" : "NEX 10%"} text={item.nex10} forceExpand={expandAll} />
+                        <NexDropdown label={item.tipo === "Sobrevivente" ? "Estágio 4" : "NEX 40%"} text={item.nex40} forceExpand={expandAll} />
                         {item.tipo !== "Sobrevivente" && (
-                            <><NexDropdown label="NEX 65%" text={item.nex65} /><NexDropdown label="NEX 99%" text={item.nex99} /></>
+                            <>
+                                <NexDropdown label="NEX 65%" text={item.nex65} forceExpand={expandAll} />
+                                <NexDropdown label="NEX 99%" text={item.nex99} forceExpand={expandAll} />
+                            </>
                         )}
                     </div>
                 </>
             );
+        }
 
-        case "regras":
+        case "regras": {
+            const item = raw_item as unknown as Regra;
             return (
                 <>
                     <div className="flex gap-2 mb-4 flex-wrap">
                         {item.categoria.map((cat: string) => (
-                            <span key={cat} className={`${badgeClass} ${estiloBadgeTipo('default')}`}>{cat}</span>
+                            <span key={cat} className={`${BADGE_CLASS} ${estiloBadgeTipo('default')}`}>{cat}</span>
                         ))}
                     </div>
                     <div className="text-sm text-gray-800 leading-relaxed">
@@ -473,19 +574,21 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                     </div>
                 </>
             );
+        }
 
         case "ameacas":
-            return <AmeacaCardBody item={item} />;
+            return <AmeacaCardBody item={raw_item as unknown as Ameaca} />;
 
-        case "equipamentos":
+        case "equipamentos": {
+            const item = raw_item as unknown as Equipamento;
             const tipos = Array.isArray(item.tipo) ? item.tipo : [item.tipo];
-            const isArma = tipos.includes("Arma");
-            const isAmaldicoado = tipos.includes("Item Amaldiçoado");
-            const hideSubtipo = isAmaldicoado && !isArma;
+            const is_arma = tipos.includes("Arma");
+            const is_amaldicoado = tipos.includes("Item Amaldiçoado");
+            const hide_subtipo = is_amaldicoado && !is_arma;
 
-            const showCatEsp = !tipos.includes('Modificação') && !tipos.includes('Maldição');
+            const show_cat_esp = !tipos.includes('Modificação') && !tipos.includes('Maldição');
 
-            const statusEquip = [
+            const status_equip = [
                 { label: "Proficiência", valor: item.arma?.armaTipo },
                 { label: "Empunhadura", valor: item.arma?.empunhadura },
                 { label: "Categoria", valor: item.arma?.catArma },
@@ -500,14 +603,14 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                 <>
                     <div className="flex flex-wrap gap-2 mb-4">
                         <div className="w-full flex gap-2">
-                            {showCatEsp && item.categoria && (
+                            {show_cat_esp && item.categoria && (
                                 <div className="flex items-center justify-center overflow-hidden h-5">
                                     <span className="bg-gray-900 text-white font-special text-xs px-2 h-full flex items-center uppercase">Cat</span>
                                     <span className="font-bold text-gray-900 bg-white/70 border border-l-0 border-dashed border-gray-600 px-2 h-full text-sm flex items-center">{item.categoria}</span>
                                 </div>
                             )}
 
-                            {showCatEsp && item.espaco !== undefined && item.espaco !== null && (
+                            {show_cat_esp && item.espaco !== undefined && item.espaco !== null && (
                                 <div className="flex items-center justify-center overflow-hidden h-5">
                                     <span className="bg-gray-900 text-white font-special text-xs px-2 h-full flex items-center uppercase">Esp</span>
                                     <span className="font-bold text-gray-900 bg-white/70 border border-l-0 border-dashed border-gray-600 px-2 h-full text-sm flex items-center">{item.espaco}</span>
@@ -516,46 +619,58 @@ export const RenderCardBody = (item: any, categoria: string, expandAll: boolean 
                         </div>
 
                         {tipos.map((t: string) => (
-                            <span key={t} className={`${badgeClass} ${estiloBadgeTipo(t)}`}>{t}</span>
+                            <span key={t} className={`${BADGE_CLASS} ${estiloBadgeTipo(t)}`}>{t}</span>
                         ))}
 
-                        {item.subtipo && !hideSubtipo && (
-                            <span className={`${badgeClass} border-dashed border-gray-400 bg-gray-200/50 text-gray-700`}>
+                        {item.subtipo && !hide_subtipo && (
+                            <span className={`${BADGE_CLASS} border-dashed border-gray-400 bg-gray-200/50 text-gray-700`}>
                                 {item.subtipo}
                             </span>
                         )}
 
-                        {item.elemento && <span className={`${badgeClass} ${corElemento(item.elemento)}`}>{item.elemento}</span>}
+                        {item.elemento && <span className={`${BADGE_CLASS} ${corElemento(item.elemento)}`}>{item.elemento}</span>}
                     </div>
 
-                    {(isArma || tipos.includes("Proteção")) && statusEquip.length > 0 && (
+                    {(is_arma || tipos.includes("Proteção")) && status_equip.length > 0 && (
                         <div className="mb-4 bg-gray-100/90 border border-gray-400/50 p-3 grid gap-x-6 gap-y-1.5 grid-cols-1 sm:grid-cols-2">
-                            {statusEquip.map((s, i) => <LinhaStatus key={i} label={s.label} valor={s.valor} />)}
+                            {status_equip.map((s, i) => (
+                                <LinhaStatus
+                                    key={i}
+                                    label={s.label}
+                                    valor={s.valor}
+                                    rolavelOrigem={s.label === "Dano" ? item.nome : undefined}
+                                />
+                            ))}
                         </div>
                     )}
 
                     <div className="text-sm text-gray-800 leading-relaxed mb-2">
-                        <ExpandableText text={formatarDescricao(item.nome, item.descricao || "")} limit={isArma ? (statusEquip.length > 4 ? 160 : 280) : 240} forceExpand={expandAll} />
+                        <ExpandableText text={formatarDescricao(item.nome, item.descricao || "")} limit={is_arma ? (status_equip.length > 4 ? 160 : 280) : 240} forceExpand={expandAll} />
                     </div>
                 </>
             );
+        }
 
-        default:
+        default: {
+            const elemento = raw_item.elemento as string | string[] | null | undefined;
+            const circulo = raw_item.circulo as string | number | undefined;
+            const descricao = String(raw_item.descricao ?? "");
             return (
                 <>
-                    {item.elemento && (
+                    {elemento && (
                         <div className="flex flex-wrap gap-2 mb-4">
-                            {Array.isArray(item.elemento) ? item.elemento.map((e: string) => (
-                                <span key={e} className={`${badgeClass} border-gray-800`}>{e} {item.circulo}</span>
+                            {Array.isArray(elemento) ? elemento.map((e: string) => (
+                                <span key={e} className={`${BADGE_CLASS} border-gray-800`}>{e} {circulo}</span>
                             )) : (
-                                <span className={`${badgeClass} border-gray-800`}>{item.elemento}</span>
+                                <span className={`${BADGE_CLASS} border-gray-800`}>{elemento}</span>
                             )}
                         </div>
                     )}
                     <div className="text-sm text-gray-800 leading-relaxed mb-2">
-                        <ExpandableText text={item.descricao || ""} limit={240} forceExpand={expandAll} />
+                        <ExpandableText text={descricao} limit={240} forceExpand={expandAll} />
                     </div>
                 </>
             );
+        }
     }
-};
+}

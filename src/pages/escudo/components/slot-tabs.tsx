@@ -1,9 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
 import {
-    ArrowDown,
-    ArrowLeft,
-    ArrowRight,
-    ArrowUp,
     FilePlus2,
     GripVertical,
     Plus,
@@ -12,12 +8,19 @@ import {
     X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useData } from "@/context/DataContext";
+import { useData } from "@/context/data-context";
 import { cn } from "@/lib/utils";
-import type { AbaSlot, ConteudoAba, OpcaoMesclagem, TipoEspecial } from "@/hooks/use-escudo";
-import { ESPECIAIS } from "./slot-tipos";
+import type {
+    AbaSlot,
+    ConteudoAba,
+    DirecaoMesclagem,
+    OpcaoMesclagem,
+    TipoEspecial,
+} from "@/hooks/use-escudo";
+import { ESPECIAIS, ICONE_DIRECAO_MESCLAGEM } from "./slot-tipos";
 
 interface SlotTabsProps {
+    slotId: string;
     abas: AbaSlot[];
     abaAtivaId: string;
     colSpan: number;
@@ -28,9 +31,10 @@ interface SlotTabsProps {
     onFecharMenu: () => void;
     onSelecionarAba: (aba_id: string) => void;
     onRemoverAba: (aba_id: string) => void;
+    onReordenarAbas: (origem_aba_id: string, destino_aba_id: string) => void;
     onAdicionarRegistro: () => void;
     onAdicionarEspecial: (tipo: TipoEspecial) => void;
-    onMesclar: (direcao: "baixo" | "cima" | "direita" | "esquerda") => void;
+    onMesclar: (direcao: DirecaoMesclagem) => void;
     onSeparar: () => void;
     onDragStart: (e: DragEvent) => void;
     onDragEnd?: () => void;
@@ -40,6 +44,7 @@ const ITEM_MENU =
     "h-auto w-full justify-start gap-2 px-2 py-1.5 uppercase tracking-wider text-gray-900 dark:text-zinc-100";
 
 export default function SlotTabs({
+    slotId,
     abas,
     abaAtivaId,
     colSpan,
@@ -50,6 +55,7 @@ export default function SlotTabs({
     onFecharMenu,
     onSelecionarAba,
     onRemoverAba,
+    onReordenarAbas,
     onAdicionarRegistro,
     onAdicionarEspecial,
     onMesclar,
@@ -60,6 +66,8 @@ export default function SlotTabs({
     const data = useData();
     const [menu_mesclar_aberto, setMenuMesclarAberto] = useState(false);
     const [abrir_para_esquerda, setAbrirParaEsquerda] = useState(false);
+    const [aba_arrastada_id, setAbaArrastadaId] = useState<string | null>(null);
+    const [aba_alvo_id, setAbaAlvoId] = useState<string | null>(null);
     const header_ref = useRef<HTMLDivElement>(null);
     const btn_ref = useRef<HTMLDivElement>(null);
 
@@ -116,16 +124,59 @@ export default function SlotTabs({
                 <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
                     {abas.map((aba_item) => {
                         const titulo_aba = obterTituloAba(aba_item.conteudo);
+                        const is_alvo_drop = aba_alvo_id === aba_item.id && aba_arrastada_id !== aba_item.id;
                         return (
                             <div
                                 key={aba_item.id}
+                                draggable={abas.length > 1}
+                                onDragStart={(e) => {
+                                    e.stopPropagation();
+                                    e.dataTransfer.setData(
+                                        "application/x-vdo-tab",
+                                        JSON.stringify({ slotId, abaId: aba_item.id })
+                                    );
+                                    e.dataTransfer.effectAllowed = "move";
+                                    setAbaArrastadaId(aba_item.id);
+                                }}
+                                onDragOver={(e) => {
+                                    if (!aba_arrastada_id) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    e.dataTransfer.dropEffect = "move";
+                                    if (aba_alvo_id !== aba_item.id) setAbaAlvoId(aba_item.id);
+                                }}
+                                onDragLeave={(e) => {
+                                    e.stopPropagation();
+                                    if (aba_alvo_id === aba_item.id) setAbaAlvoId(null);
+                                }}
+                                onDrop={(e) => {
+                                    if (!aba_arrastada_id) return;
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (aba_arrastada_id !== aba_item.id) {
+                                        onReordenarAbas(aba_arrastada_id, aba_item.id);
+                                    }
+                                    setAbaArrastadaId(null);
+                                    setAbaAlvoId(null);
+                                }}
+                                onDragEnd={(e) => {
+                                    e.stopPropagation();
+                                    setAbaArrastadaId(null);
+                                    setAbaAlvoId(null);
+                                }}
                                 onClick={() => onSelecionarAba(aba_item.id)}
-                                title={titulo_aba}
+                                title={
+                                    abas.length > 1
+                                        ? `${titulo_aba} (arraste para reordenar)`
+                                        : titulo_aba
+                                }
                                 className={cn(
                                     "flex max-w-32.5 shrink-0 cursor-pointer items-center gap-1 border px-2 py-0.5 font-special text-xs uppercase tracking-wider transition-colors sm:max-w-40",
                                     aba_item.id === abaAtivaId
                                         ? "border-gray-400 bg-white/95 font-bold text-gray-950 shadow-xs dark:border-emerald-500/60 dark:bg-[#202723] dark:text-emerald-300"
-                                        : "border-transparent bg-black/5 text-gray-600 hover:bg-white/50 hover:text-gray-900 dark:bg-[#121514] dark:text-zinc-400 dark:hover:bg-[#191e1b] dark:hover:text-zinc-200"
+                                        : "border-transparent bg-black/5 text-gray-600 hover:bg-white/50 hover:text-gray-900 dark:bg-[#121514] dark:text-zinc-400 dark:hover:bg-[#191e1b] dark:hover:text-zinc-200",
+                                    aba_arrastada_id === aba_item.id && "opacity-45",
+                                    is_alvo_drop && "ring-1 ring-emerald-500 border-emerald-500!"
                                 )}
                             >
                                 <span className="truncate font-normal">{titulo_aba}</span>
@@ -174,14 +225,14 @@ export default function SlotTabs({
                                     <FilePlus2 className="text-gray-700 dark:text-emerald-400" />
                                     Registro
                                 </Button>
-                                {ESPECIAIS.map(({ tipo, rotulo, icone: Icone, cor }) => (
+                                {ESPECIAIS.map(({ tipo, rotulo, icone: Icone }) => (
                                     <Button
                                         key={tipo}
                                         variant="ghost"
                                         className={ITEM_MENU}
                                         onClick={executarAcaoMenu(() => onAdicionarEspecial(tipo))}
                                     >
-                                        <Icone className={cor} />
+                                        <Icone />
                                         {rotulo}
                                     </Button>
                                 ))}
@@ -235,20 +286,20 @@ export default function SlotTabs({
                                     </Button>
                                 )}
 
-                                {opcoesMesclagem.map((op) => (
-                                    <Button
-                                        key={op.direcao}
-                                        variant="ghost"
-                                        className={ITEM_MENU}
-                                        onClick={executarAcaoMenu(() => onMesclar(op.direcao))}
-                                    >
-                                        {op.direcao === "baixo" && <ArrowDown className="size-3.5 shrink-0" />}
-                                        {op.direcao === "direita" && <ArrowRight className="size-3.5 shrink-0" />}
-                                        {op.direcao === "cima" && <ArrowUp className="size-3.5 shrink-0" />}
-                                        {op.direcao === "esquerda" && <ArrowLeft className="size-3.5 shrink-0" />}
-                                        {op.rotulo}
-                                    </Button>
-                                ))}
+                                {opcoesMesclagem.map((op) => {
+                                    const Icone = ICONE_DIRECAO_MESCLAGEM[op.direcao];
+                                    return (
+                                        <Button
+                                            key={op.direcao}
+                                            variant="ghost"
+                                            className={ITEM_MENU}
+                                            onClick={executarAcaoMenu(() => onMesclar(op.direcao))}
+                                        >
+                                            <Icone className="size-3.5 shrink-0" />
+                                            {op.rotulo}
+                                        </Button>
+                                    );
+                                })}
                             </div>
                         </>
                     )}

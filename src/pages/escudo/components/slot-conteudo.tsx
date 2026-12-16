@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { ConteudoAba } from "@/hooks/use-escudo";
 import SlotAnotacoes, { type DadosAnotacoes } from "./slot-anotacoes";
 import SlotCondicoes from "./slot-condicoes";
@@ -10,7 +11,7 @@ interface SlotConteudoProps {
     onChangeDados: (dados: unknown) => void;
 }
 
-export default function SlotConteudo({ conteudo, onChangeDados }: SlotConteudoProps) {
+const SlotConteudo = memo(function SlotConteudo({ conteudo, onChangeDados }: SlotConteudoProps) {
     switch (conteudo.tipo) {
         case "registro":
             return <SlotRegistro categoria={conteudo.categoria} itemId={conteudo.itemId} />;
@@ -38,4 +39,6 @@ export default function SlotConteudo({ conteudo, onChangeDados }: SlotConteudoPr
         case "condicoes":
             return <SlotCondicoes />;
     }
-}
+});
+
+export default SlotConteudo;

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useData } from "@/context/DataContext";
+import { useData } from "@/context/data-context";
 import { cn } from "@/lib/utils";
 import MarkdownRenderer from "@/components/ui/markdown-renderer";
-import { normalizarTexto } from "../escudo-utils";
+import { normalizarTexto } from "@/utils/search-utils";
+import { filtrarRegrasCondicoes } from "@/lib/categorias";
 
 const MENSAGEM_AVISO_VAZIO = "p-4 text-center text-xs italic text-gray-500 dark:text-zinc-400";
 
@@ -13,13 +14,7 @@ export default function SlotCondicoes() {
     const [busca, setBusca] = useState("");
     const [aberta_id, setAbertaId] = useState<string | null>(null);
 
-    const condicoes = useMemo(
-        () =>
-            regras
-                .filter((r) => r.categoria?.some((c) => /condi/i.test(c)))
-                .sort((a, b) => a.nome.localeCompare(b.nome)),
-        [regras]
-    );
+    const condicoes = useMemo(() => filtrarRegrasCondicoes(regras), [regras]);
 
     const filtradas = useMemo(() => {
         const termo_busca = normalizarTexto(busca.trim());

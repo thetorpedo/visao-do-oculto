@@ -60,7 +60,7 @@ const SECOES: Secao[] = [
           <li><span className="inline-block border border-gray-900 bg-gray-900 text-white px-2 py-0.5 text-xs font-special mr-2">Incluir</span> mostra só itens com esse valor</li>
           <li><span className="inline-block border border-red-700 bg-red-700 text-white line-through px-2 py-0.5 text-xs font-special mr-2">Excluir</span> esconde itens com esse valor</li>
         </ul>
-        <p className="mt-1">Você pode combinar vários filtros ao mesmo tempo.<br />Além disso, pode buscar o modo de busca de filtro clicando no
+        <p className="mt-1">Você pode combinar vários filtros ao mesmo tempo.<br />Além disso, pode alternar o modo de busca do filtro clicando no
           <span className="mx-1 px-1 text-[10px] font-bold uppercase bg-gray-200 border border-gray-400 text-gray-700 hover:bg-gray-300 cursor-pointer select-none transition-colors rounded-xs"
           >OU</span>
           e
@@ -435,7 +435,7 @@ const SECOES: Secao[] = [
           ["Posso adicionar conteúdo homebrew?", "Você pode adicionar o que quiser. Crie um JSON seguindo a estrutura dos templates, dê um nome como poderes-homebrew.json e importe em Configurações."],
           ["Dois itens com o mesmo nome dão problema?", "O id é o que precisa ser único, não o nome. Se dois itens tiverem nomes iguais mas forem de fontes diferentes, use o sufixo da fonte no id: ataque_rapido_as5."],
         ].map(([pergunta, resposta]) => (
-          <div key={pergunta as string}>
+          <div key={String(pergunta)}>
             <p className="font-bold text-gray-900">{pergunta}</p>
             <p className="text-gray-600 mt-0.5">{resposta}</p>
           </div>

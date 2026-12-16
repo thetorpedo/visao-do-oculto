@@ -382,3 +382,28 @@
 .dark .bg-black * {
   color: inherit;
 }
+
+/* Modo de impressão (Dossiê / Coleções) */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .dark,
+  .dark * {
+    color: #111827 !important;
+    background-color: transparent !important;
+    border-color: #9ca3af !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+}

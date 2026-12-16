@@ -1,17 +1,9 @@
 import { z } from "zod";
 
-// ─────────────────────────────────────────
-// Campos compartilhados
-// ─────────────────────────────────────────
-
 const FonteSchema = z.object({
     fonteLivro: z.string(),
     fontePagina: z.string(),
 });
-
-// ─────────────────────────────────────────
-// Poderes
-// ─────────────────────────────────────────
 
 export const PoderSchema = z
     .object({
@@ -31,10 +23,6 @@ export const PoderSchema = z
     });
 
 export type Poder = z.infer<typeof PoderSchema>;
-
-// ─────────────────────────────────────────
-// Equipamentos
-// ─────────────────────────────────────────
 
 const ArmaSchema = z.object({
     armaTipo: z.string(),
@@ -64,10 +52,6 @@ export const EquipamentoSchema = z
 
 export type Equipamento = z.infer<typeof EquipamentoSchema>;
 
-// ─────────────────────────────────────────
-// Origens
-// ─────────────────────────────────────────
-
 export const OrigemSchema = z
     .object({
         id: z.string(),
@@ -81,10 +65,6 @@ export const OrigemSchema = z
     .merge(FonteSchema);
 
 export type Origem = z.infer<typeof OrigemSchema>;
-
-// ─────────────────────────────────────────
-// Rituais
-// ─────────────────────────────────────────
 
 const AprimoramentoSchema = z.object({
     nome: z.string(),
@@ -111,10 +91,6 @@ export const RitualSchema = z
     .merge(FonteSchema);
 
 export type Ritual = z.infer<typeof RitualSchema>;
-
-// ─────────────────────────────────────────
-// Trilhas
-// ─────────────────────────────────────────
 
 export const TrilhaSchema = z
     .object({
@@ -146,10 +122,6 @@ export const RegraSchema = z
     .merge(FonteSchema);
 
 export type Regra = z.infer<typeof RegraSchema>;
-
-// ─────────────────────────────────────────
-// Ameaças
-// ─────────────────────────────────────────
 
 const BlocoSchema = z.object({
     secao: z.enum(["caracteristicas", "tracos", "acoes", "enigma", "comportamento"]),

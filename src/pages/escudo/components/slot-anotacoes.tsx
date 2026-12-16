@@ -1,6 +1,9 @@
 import { Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { baixarTexto } from "@/lib/categorias";
+import { confirmarAcao, toast } from "@/stores/use-toast";
+import { selecionarAoFocar } from "../escudo-utils";
 
 export interface DadosAnotacoes {
     texto?: string;
@@ -12,12 +15,7 @@ const TITULO_PADRAO = "Título da Anotação";
 function baixarArquivoTexto(titulo: string, texto: string): void {
     const nome_base =
         titulo.replace(/[^\w\u00C0-\u017F\s-]/g, "").trim().replace(/\s+/g, "_") || "anotacoes";
-    const url_arquivo = URL.createObjectURL(new Blob([texto], { type: "text/plain;charset=utf-8" }));
-    const elemento_link = document.createElement("a");
-    elemento_link.href = url_arquivo;
-    elemento_link.download = `${nome_base}.txt`;
-    elemento_link.click();
-    URL.revokeObjectURL(url_arquivo);
+    baixarTexto(texto, `${nome_base}.txt`);
 }
 
 interface SlotAnotacoesProps {
@@ -29,12 +27,17 @@ export default function SlotAnotacoes({ dados, onChange }: SlotAnotacoesProps) {
     const texto_atual = dados?.texto ?? "";
     const titulo_atual = dados?.titulo ?? TITULO_PADRAO;
 
-    const limparAnotacoes = () => {
-        if (
-            texto_atual.trim() &&
-            window.confirm("Deseja realmente limpar todas as anotações desta aba?")
-        ) {
+    const limparAnotacoes = async () => {
+        if (!texto_atual.trim()) return;
+        const confirmado = await confirmarAcao({
+            titulo: "Limpar anotações",
+            mensagem: "Deseja realmente limpar todas as anotações desta aba?",
+            textoConfirmar: "Limpar",
+            variante: "destructive",
+        });
+        if (confirmado) {
             onChange({ ...dados, texto: "" });
+            toast.info("Anotações limpas.");
         }
     };
 
@@ -47,9 +50,7 @@ export default function SlotAnotacoes({ dados, onChange }: SlotAnotacoesProps) {
                         onChange={(e) => onChange({ ...dados, titulo: e.target.value })}
                         onFocus={(e) => {
                             if (titulo_atual === TITULO_PADRAO) {
-                                const el = e.currentTarget;
-                                el.select();
-                                requestAnimationFrame(() => el.select());
+                                selecionarAoFocar(e);
                             }
                         }}
                         placeholder="Título das anotações..."
@@ -86,7 +87,7 @@ export default function SlotAnotacoes({ dados, onChange }: SlotAnotacoesProps) {
                 onChange={(e) => onChange({ ...dados, texto: e.target.value })}
                 placeholder="Escreva aqui suas pistas, ideias, anotações de combate, segredos da investigação..."
                 spellCheck={false}
-                className="scrollbar-thin min-h-0 w-full flex-1 resize-none bg-transparent font-base text-xs leading-relaxed text-gray-900 outline-none placeholder:text-gray-400 sm:text-sm dark:text-zinc-200 dark:placeholder:text-zinc-600"
+                className="min-h-0 w-full flex-1 resize-none bg-transparent font-sans text-xs leading-relaxed text-gray-900 outline-none placeholder:text-gray-400 sm:text-sm dark:text-zinc-200 dark:placeholder:text-zinc-600"
             />
         </div>
     );
