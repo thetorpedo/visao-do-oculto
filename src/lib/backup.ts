@@ -37,6 +37,28 @@ export interface BackupCompletoV1 {
     };
 }
 
+export interface SelecaoRestauracao {
+    dados: boolean;
+    colecoes: boolean;
+    escudo: boolean;
+    notas: boolean;
+    preferencias: boolean;
+}
+
+export function criarSelecaoRestauracaoPadrao(resumo: ResumoBackup): SelecaoRestauracao {
+    return {
+        dados:
+            resumo.totalRegistros > 0 ||
+            resumo.totalOverrides > 0 ||
+            resumo.totalExclusoes > 0 ||
+            resumo.totalFontes > 0,
+        colecoes: resumo.totalGrupos > 0 || resumo.totalFavoritos > 0,
+        escudo: resumo.totalPaineisEscudo > 0,
+        notas: resumo.totalNotas > 0,
+        preferencias: resumo.temPreferencias,
+    };
+}
+
 export interface ResumoBackup {
     tipo: "completo" | "legado-multi" | "invalido";
     exportadoEm?: string;

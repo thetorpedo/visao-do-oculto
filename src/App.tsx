@@ -93,7 +93,13 @@ function AppRoutes() {
     }
 
     if (status === "empty") {
-        return <TelaImportacao />;
+        return (
+            <>
+                <TelaImportacao />
+                <ToastContainer />
+                <UiTooltip />
+            </>
+        );
     }
 
     return (

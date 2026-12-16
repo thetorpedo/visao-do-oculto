@@ -23,31 +23,19 @@ import {
 } from "@/lib/escudo-storage";
 import {
     baixarJson,
+    criarSelecaoRestauracaoPadrao,
     inspecionarBackupTexto,
     montarBackupCompleto,
     type ResumoBackup,
+    type SelecaoRestauracao,
 } from "@/lib/backup";
-import RestoreBackupModal, { type SelecaoRestauracao } from "./restore-backup-modal";
+import RestoreBackupModal from "./restore-backup-modal";
 
 type AcaoPerigo = "dados" | "colecoes" | "escudo" | "tudo" | null;
 
 interface BackupSectionProps {
     resumoExterno?: ResumoBackup | null;
     onLimparResumoExterno?: () => void;
-}
-
-function selecaoPadraoParaResumo(resumo: ResumoBackup): SelecaoRestauracao {
-    return {
-        dados:
-            resumo.totalRegistros > 0 ||
-            resumo.totalOverrides > 0 ||
-            resumo.totalExclusoes > 0 ||
-            resumo.totalFontes > 0,
-        colecoes: resumo.totalGrupos > 0 || resumo.totalFavoritos > 0,
-        escudo: resumo.totalPaineisEscudo > 0,
-        notas: resumo.totalNotas > 0,
-        preferencias: resumo.temPreferencias,
-    };
 }
 
 export default function BackupSection({
@@ -93,7 +81,7 @@ export default function BackupSection({
         resumo_import && selecao_estado && selecao_estado.chave === chave_resumo
             ? selecao_estado.valor
             : resumo_import
-              ? selecaoPadraoParaResumo(resumo_import)
+              ? criarSelecaoRestauracaoPadrao(resumo_import)
               : { dados: true, colecoes: true, escudo: true, notas: true, preferencias: true };
 
     const atualizarSelecao = (atualizador: (prev: SelecaoRestauracao) => SelecaoRestauracao) => {

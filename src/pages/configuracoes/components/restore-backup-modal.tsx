@@ -3,15 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import FolderDiv from "@/components/ui/folder-div";
-import type { ResumoBackup } from "@/lib/backup";
-
-export interface SelecaoRestauracao {
-    dados: boolean;
-    colecoes: boolean;
-    escudo: boolean;
-    notas: boolean;
-    preferencias: boolean;
-}
+import type { ResumoBackup, SelecaoRestauracao } from "@/lib/backup";
 
 interface RestoreBackupModalProps {
     resumo: ResumoBackup;
